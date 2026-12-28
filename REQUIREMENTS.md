@@ -1,6 +1,20 @@
 # The Fellowship of the Reel
 ## Project Requirements and Technical Specification
 
+**Document version:** 1.0
+**Last updated:** 29 December 2026
+**Status:** Approved
+
+---
+
+## Version History
+
+| Version | Date | Changes |
+|---|---|---|
+| 1.0 | 29/12/2026 | Initial requirements specification |
+
+---
+
 **Project type:** Self-hosted private movie club application  
 **Platforms:** Web and mobile (Progressive Web App)  
 **Development approach:** Incremental development using an AI coding agent  

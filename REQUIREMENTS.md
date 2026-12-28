@@ -1,7 +1,7 @@
 # The Fellowship of the Reel
 ## Project Requirements and Technical Specification
 
-**Document version:** 1.0
+**Document version:** 2.0
 **Last updated:** 29 December 2026
 **Status:** Approved
 
@@ -11,6 +11,7 @@
 
 | Version | Date | Changes |
 |---|---|---|
+| 2.0 | 29/12/2026 | Initial implementation complete: Docker Compose deployment configured (PostgreSQL, FastAPI backend, Vue 3 frontend, Nginx), database models created for all entities, admin initialization script added to backend |
 | 1.0 | 29/12/2026 | Initial requirements specification |
 
 ---

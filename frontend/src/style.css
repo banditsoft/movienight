@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom dark theme for The Fellowship of the Reel */
+body {
+  @apply bg-gray-950 text-white font-sans antialiased;
+}
+
+/* Smooth transitions for interactive elements */
+button, a {
+  @apply transition-colors duration-200 ease-in-out;
+}
+
+/* Card hover effects */
+.card {
+  @apply bg-gray-800 border border-gray-700 rounded-lg p-6 hover:border-gray-600 transition-all duration-300 cursor-pointer;
+}

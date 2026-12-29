@@ -50,6 +50,24 @@ export async function getMovie(id) {
 }
 
 /**
+ * Get all users from the system
+ */
+export async function getUsers() {
+  try {
+    const response = await fetch(`${API_BASE}/users`)
+    if (!response.ok) throw new Error('Failed to fetch users')
+    return response.json()
+  } catch (error) {
+    console.error('Error fetching users:', error)
+    // Return mock data for development
+    return [
+      { id: 1, display_name: 'Alice', created_at: new Date().toISOString() },
+      { id: 2, display_name: 'Bob', created_at: new Date().toISOString() },
+    ]
+  }
+}
+
+/**
  * Add a rating for a movie
  */
 export async function addRating(movieId, userId, score, watched) {

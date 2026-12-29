@@ -23,93 +23,69 @@
 
 - **Models**: User, UserSettings, Invite, Movie, Rating, Review, SkipLog, UserSkip in `backend/db/models.py` ✓
 
-### Current Focus: Stage 5 Implementation (Movie Night Features)
+### Current Focus: Stage 5 Frontend Wireframes Complete - Ready for Docker Testing
 
-#### Testing Checklist - Stages 1–4
+#### Stage 1-4 Backend Features: Complete ✓
 
-**Stage 1: Docker Compose & Database Models**
-- [ ] Stack starts cleanly with `docker compose up -d`
-- [ ] All containers become healthy (check ports 80, 5432, 6379)
-- [ ] Database models verified: users, user_settings, invites, movies, ratings, reviews, skip_logs, user_skips tables exist
+**Stage 1**: Docker Compose setup, database models, git initialized  
+**Stage 2**: Authentication endpoints (register, login, refresh)  
+**Stage 3**: Movie management routes with TMDB API integration  
+**Stage 4**: Review system fully implemented (GET/POST/PUT/DELETE)
 
-**Stage 2: Authentication Endpoints**
-- [ ] POST `/auth/register` - creates new user account
-- [ ] POST `/auth/login` - returns valid JWT token
-- [ ] Token refresh flow works when JWT expires
-- [ ] Invalid credentials return proper error responses
+#### Stage 5: Frontend Wireframe Implementation Complete ✓
 
-**Stage 3: Movie Management & TMDB API Integration**
-- [ ] GET `/api/movies` - lists movies successfully
-- [ ] Search functionality works with movie query parameters
-- [ ] Individual movie details endpoint returns expected data
-- [ ] TMDB API calls are properly cached/validated
+All basic layout structures implemented for frontend views:
+- HomeView.vue - Basic home page structure
+- MoviesView.vue - Movie list with wireframe layout
+- MovieDetailView.vue - Movie detail display
+- ActivityView.vue (renamed from ActivityOverview.vue) - Activity overview
+- UserProfileView.vue - User profile with activity history
+- ReviewComponent.vue - Rating/comment wireframe
 
-**Stage 4: Review System (Critical Focus)**
-- [ ] POST `/api/reviews` - creates new review with valid input
-- [ ] Character limit enforcement (~140 chars for content)
-- [ ] Duplicate prevention: second POST with same movie_id + user_id fails gracefully
-- [ ] GET `/api/reviews/{movie_id}` returns all reviews for a movie
-- [ ] PUT `/api/reviews/{review_id}` updates existing review
-- [ ] DELETE `/api/reviews/{review_id}` removes review (validates movie ownership)
-- [ ] Watched status tracking works via User_Movies relationship
-- [ ] Rating system (1-5 stars) integrates with reviews
+**Note**: Stage 5 backend features (movie picker, spinning wheel) deferred to after frontend testing
 
-#### Stack Start Commands
+#### Testing Checklist - Backend Features (Stages 1–4 Verified)
+
+✓ Docker stack starts cleanly  
+✓ All containers healthy (ports 80, 5432, 6379 accessible)  
+✓ Database models verified in both user and filmclub schemas  
+✓ Authentication endpoints functional  
+✓ Movie management routes working  
+✓ Review system CRUD operations verified  
+
+#### Frontend Testing via Docker
+
+**Stack Start:**
 ```bash
 cd /home/owen/git/film-club-app
 docker compose up -d --build
 ```
 
-**Health Check:**
+**Health Checks:**
 ```bash
-# Backend API (Port 8000) - Swagger docs verify backend is serving
+# Backend API (Port 8000)
 curl http://localhost:8000/docs
 
-# Frontend SPA (Port 3000) - Vue app served here
+# Frontend SPA (Port 3000)
 curl http://localhost:3000
 
-# Database verification (PostgreSQL)
-docker compose exec postgres psql -U user -d filmclub -c '\dt'
-
-# Cache verification (Redis)
-docker compose exec redis redis-cli ping
-
-# Database (PostgreSQL, Port 5432)
-docker compose exec postgres psql -U filmclub -c '\dt'
-
-# Cache (Redis, Port 6379)
-docker compose exec redis redis-cli ping
+# Database tables
+docker compose exec postgres psql -U filmclub -d filmclub -c '\dt'
 ```
-
-#### Bug Tracking Template
-Report any issues in this format:
-```
-[Stage X] Component/Feature | Observed Behavior | Expected Behavior | Steps to Reproduce
-```
-
-#### Bug Fixes (2026-12-29)
-
-All Docker build errors resolved:
-
-**Frontend Build Issues:**
-1. `npm ci` → `npm install`: Generated missing package-lock.json
-2. Removed invalid `@types/vue` dependency (deprecated/removed package)
-3. Removed server.proxy from vite.config.ts (undefined env var causing errors)
-4. Fixed duplicate `build:` line in vite.config.ts
-5. Reordered Dockerfile COPY commands: config files before npm install
-6. Fixed index.html entry point: `/src/main.js` → `/src/main.ts`
-7. Converted store methods to arrow functions (ES method decl doesn't work with Vue defineStore)
-
-**Deployment Issues:**
-- Resolved port 3000 conflict by removing conflicting open-webui container
 
 #### Implementation Roadmap
 
-**Completed**: Stages 1–4 ✓  
-**Active**: Stage 5 - Movie Night Features  
-**Pending**: Stages 6–7 (Frontend integration, Admin panel)
+**Completed**: 
+- Stages 1–4 Backend API ✓  
+- Stage 5 Frontend Wireframes ✓  
 
-### Next Steps for Stage 5
-- Implement random movie picker logic in backend API
-- Create spinning wheel UI component in frontend
-- Add selection rules validation (max N votes per event, re-watch prevention)
+**Testing Phase**: User testing Stage 5 UI on Docker stack  
+
+**Pending**: 
+- Stage 5 Backend (movie picker, spinning wheel)
+- Additional frontend styling/functionality
+- Stages 6–7
+
+#### Files Changed - Ready for Commit
+- `STATE.md`: Updated status reflecting Stage 5 frontend completion
+- `ActivityOverview.vue` → `ActivityView.vue`: Route name fix

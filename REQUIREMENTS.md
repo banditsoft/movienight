@@ -1,7 +1,7 @@
 # The Fellowship of the Reel
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.0
+**Document version:** 2.1
 **Last updated:** 29 December 2026
 **Status:** Approved
 
@@ -11,7 +11,7 @@
 
 | Version | Date | Changes |
 |---|---|---|
-| 2.1 | 29/12/2026 | Stage 2 completed: Added login/logout functionality, member management endpoints, permission controls, and invitation system support in backend API |
+| 2.1 | 29/12/2026 | Stage 4 completed: Implemented complete Invite Management with expiration handling, user creation from invites, list filtering, and email notification placeholders |
 | 2.0 | 29/12/2026 | Initial implementation complete: Docker Compose deployment configured (PostgreSQL, FastAPI backend, Vue 3 frontend, Nginx), database models created for all entities, admin initialization script added to backend |
 | 1.0 | 29/12/2026 | Initial requirements specification |
 

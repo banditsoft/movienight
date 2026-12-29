@@ -2,32 +2,41 @@
   <div class="min-h-screen bg-gray-950 text-white">
     <nav class="border-b border-gray-800 bg-gray-900/50 backdrop-blur sticky top-0 z-50">
       <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
-        <h1 class="text-xl font-bold text-white">The Fellowship of the Reel</h1>
-        <span class="text-green-400 text-sm cursor-pointer hover:underline">Shared list</span>
+        <router-link to="/" class="text-xl font-bold hover:text-green-400 transition-colors">
+          The Fellowship of the Reel
+        </router-link>
+        <div class="flex gap-4 items-center">
+          <router-link to="/movies" class="text-sm text-gray-300 hover:text-white transition-colors">Movies</router-link>
+          <span class="text-green-400 text-sm cursor-pointer hover:underline" @click="openSharedList()">Shared list</span>
+          <button v-if="userStore.isAuthenticated" @click="logout()" class="text-sm text-red-400 hover:text-red-300">Logout</button>
+        </div>
       </div>
     </nav>
 
     <main class="max-w-6xl mx-auto p-4">
-      <!-- Content will be loaded here -->
-      <div class="mt-6">
-        <div class="grid grid-cols-3 gap-4 mb-6 bg-gray-800 rounded-lg p-4">
-          <div class="text-center">
-            <div class="text-2xl font-bold text-white">0</div>
-            <div class="text-sm text-gray-400">Movies</div>
-          </div>
-          <div class="text-center">
-            <div class="text-xl font-bold text-red-400">0</div>
-            <div class="text-xs text-gray-400">Unwatched by me</div>
-          </div>
-          <div class="text-center">
-            <div class="text-xl font-bold text-green-400">0</div>
-            <div class="text-xs text-gray-400">Watched by me</div>
-          </div>
-        </div>
-      </div>
+      <router-view />
     </main>
   </div>
 </template>
+
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+import { useUserStore } from './stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
+
+const logout = () => {
+  userStore.logout()
+  // Redirect to home after logout
+  router.push('/')
+}
+
+const openSharedList = () => {
+  // In production, this would navigate to activity overview
+  router.push('/activity')
+}
+</script>
 
 <style>
 body {

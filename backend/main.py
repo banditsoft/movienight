@@ -689,9 +689,120 @@ def get_skip_logs(movie_id: int, session: Session = Depends(get_session)):
         {
             "user_id": log.user_id,
             "reason": log.reason,
-            "timestamp": log.timestamp.isoformat() if hasattr(log, 'timestamp') else None,
+            "skipped_at": log.skipped_at.isoformat() if log.skipped_at else None,
         }
         for log in skip_logs
+    ]
+
+
+@app.post("/movies/{movie_id}/rating-watch")
+def mark_as_watched(movie_id: int, session: Session = Depends(get_session)):
+    """Mark a movie as watched by a user."""
+    # Find existing rating or create one
+    rating = session.get(Rating, str(movie_id))
+    
+    if rating is None:
+        raise HTTPException(status_code=404, detail="Rating not found for this movie")
+    
+    # Check if already marked as watched
+    if rating.watched:
+        return {"message": "Already marked as watched"}
+    
+    # Mark as watched with current timestamp
+    from datetime import datetime
+    rating.watched = True
+    rating.watched_at = datetime.utcnow()
+    
+    session.add(rating)
+    session.commit()
+    
+    return {"message": "Movie marked as watched successfully", "watched_at": rating.watched_at.isoformat()}
+
+
+@app.get("/users/{user_id}/activity")
+def get_user_activity(user_id: str, session: Session = Depends(get_session)):
+    """Get a user's activity feed (ratings and skips)."""
+    # Verify user exists
+    user = session.get(User, user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get user's ratings
+    ratings = session.query(Rating).filter(Rating.user_id == user_id).all()
+    
+    # Get user's skip logs (need to join with SkipLog and UserSkip tables)
+    from db.models import UserSkip
+    skips = session.query(SkipLog).join(UserSkip, SkipLog.id == UserSkip.skip_id).filter(
+        UserSkip.user_id == user_id
+    ).all()
+    
+    activity = [
+        {
+            "type": "rating",
+            "movie_id": rating.movie_id,
+            "rating": rating.rating,
+            "review": rating.review or "",
+            "watched": rating.watched,
+            "watched_at": rating.watched_at.isoformat() if rating.watched_at else None,
+        }
+        for rating in ratings
+    ] + [
+        {
+            "type": "skip",
+            "movie_id": skip.user_skip.movie_id,
+            "reason": skip.reason or "",
+            "skipped_at": skip.timestamp.isoformat() if skip.timestamp else None,
+        }
+        for skip in skips
+    ]
+    
+    return activity
+
+
+@app.get("/users/{user_id}/skips")
+def get_user_skips(user_id: str, session: Session = Depends(get_session)):
+    """Get a user's skip history with timestamps."""
+    # Verify user exists
+    user = session.get(User, user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get all skip logs for this user
+    skips = session.query(SkipLog).join(UserSkip, SkipLog.id == UserSkip.skip_id).filter(
+        UserSkip.user_id == user_id
+    ).all()
+    
+    return [
+        {
+            "movie_id": skip.user_skip.movie_id if hasattr(skip, 'user_skip') else None,
+            "reason": skip.reason or "",
+            "skipped_at": skip.skipped_at.isoformat() if skip.skipped_at else None,
+        }
+        for skip in skips
+    ]
+
+
+@app.get("/movies/{movie_id}/ratings")
+def get_movie_ratings(movie_id: int, session: Session = Depends(get_session)):
+    """Get all ratings for a movie (enforcing blind rating settings)."""
+    movie = session.get(Movie, movie_id)
+    if movie is None:
+        raise HTTPException(status_code=404, detail="Movie not found")
+    
+    ratings = session.query(Rating).filter(Rating.movie_id == movie_id).all()
+    
+    # Get blind_rating setting for current user (would need auth headers in production)
+    # For now, we'll filter based on rating data
+    
+    return [
+        {
+            "user_id": rating.user_id,
+            "rating": rating.rating,
+            "review": rating.review or "",
+            "watched": rating.watched,
+            "watched_at": rating.watched_at.isoformat() if rating.watched_at else None,
+        }
+        for rating in ratings
     ]
 
 

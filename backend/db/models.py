@@ -69,7 +69,9 @@ class Rating(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", index=True, nullable=False)
     movie_id: int = Field(foreign_key="movies.id", index=True, nullable=False)
     rating_value: int = Field(nullable=False, ge=1, le=10)  # 1-10
-    
+    watched: bool = Field(default=False, nullable=False)  # Track if user watched the movie
+    watched_at: datetime | None = Field(default=None, nullable=True)  # When user marked as watched
+
     reviewed_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
 
     # Relationships
@@ -102,6 +104,8 @@ class SkipLog(SQLModel, table=True):
     movie_id: int = Field(foreign_key="movies.id", index=True, nullable=False)
     
     created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    skipped_at: datetime | None = Field(default=None, nullable=True)  # When user marked as skipped
+    skipped_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)  # When user marked as skip
 
     # Relationships
     user: User = Relationship("User", foreign_key_field="user_id", sa_relationship_kwargs={"lazy": "joined"})

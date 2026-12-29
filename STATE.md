@@ -4,7 +4,7 @@
 - Never run `git commit`, `git push`, or other git write commands. Leave all changes uncommitted so I can review and commit them myself.
 - Do not modify `REQUIREMENTS.md` (it is frozen as the specification).
 
-## Status: Manual E2E Testing (Stages 1–4) - PAUSED
+## Status: Ready for Stage 5 Implementation - ACTIVE
 
 ### Implementation Summary
 - **Stage 1**: Docker Compose setup, database models (User, Movie, Rating, Review), git repository initialized ✓
@@ -15,15 +15,15 @@
   - POST `/api/reviews` (line 577) with character limit and duplicate prevention
   - PUT `/api/reviews/{review_id}` (line 615) for updates
   - DELETE `/api/reviews/{review_id}` (line 642) with movie validation
+- **Stage 5**: Movie night features pending implementation:
+  - Random movie picker logic
+  - Spinning wheel UI component
+  - Selection rules (max N votes, re-watch prevention)
+  - **Status**: Ready to implement
+
 - **Models**: User, UserSettings, Invite, Movie, Rating, Review, SkipLog, UserSkip in `backend/db/models.py` ✓
 
-### Files Modified This Stage
-- `backend/main.py`: Added review CRUD endpoints
-- `backend/db/models.py`: Added Review model
-
-### Manual Testing Phase (Stages 1–4)
-
-**Current Focus:** End-to-end manual testing before proceeding to Stage 5 (frontend integration).
+### Current Focus: Stage 5 Implementation (Movie Night Features)
 
 #### Testing Checklist - Stages 1–4
 
@@ -103,7 +103,13 @@ All Docker build errors resolved:
 **Deployment Issues:**
 - Resolved port 3000 conflict by removing conflicting open-webui container
 
-#### Next Steps After Testing
-- Review collected bugs/issues
-- Fix any critical blockers
-- Resume Stage 5 implementation when ready
+#### Implementation Roadmap
+
+**Completed**: Stages 1–4 ✓  
+**Active**: Stage 5 - Movie Night Features  
+**Pending**: Stages 6–7 (Frontend integration, Admin panel)
+
+### Next Steps for Stage 5
+- Implement random movie picker logic in backend API
+- Create spinning wheel UI component in frontend
+- Add selection rules validation (max N votes per event, re-watch prevention)

@@ -1,7 +1,7 @@
 # Film Club App
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.2
+**Document version:** 2.3
 **Last updated:** 29 December 2026
 
 ---
@@ -325,6 +325,28 @@ Vue 3 frontend with PWA capabilities:
 - User profile editor
 - Admin dashboard widgets
 
+#### UI Implementation Phases
+
+**Phase 1 – Wireframe (Stage 5 Focus)**
+- Basic functional layouts prioritising core interactions over aesthetics
+- Minimal styling or simple CSS framework
+- Placeholder images where needed
+- Focus on navigation flow and main user actions
+- Testable functionality for early feedback loops
+
+**Phase 2 – Integration (Stage 6)**
+- Connect wireframes to backend APIs via Pinia stores
+- Implement routing between pages
+- Handle API data loading, caching, and error states
+
+**Phase 3 – Polish (Stage 7)**
+- Consistent typography and color palette
+- Responsive breakpoints and touch targets
+- Animations and micro-interactions
+- Accessibility improvements (contrast, focus states, screen reader support)
+
+> **Note:** Core app features must be testable in wireframe form by end of Stage 5. Optional extras (e.g., animated spinning wheel) deferred to later refinement.
+
 ### Responsive Design
 - Mobile-first approach
 - Tablet optimization
@@ -408,5 +430,69 @@ Docker Compose deployment configuration:
 - Secret keys for JWT signing
 - API service URLs
 - Email service configuration
+
+---
+
+## Development Approach and Project Management
+
+Development should be incremental. Do not attempt to implement the entire application in one large operation. Work through logical development milestones, ensuring each stage works before moving to the next.
+
+**Suggested development stages:**
+
+### Stage 1 – Foundation
+- Project structure
+- FastAPI backend
+- Vue frontend
+- PostgreSQL database
+- Docker Compose development environment
+- Basic application startup
+
+### Stage 2 – Authentication
+- Member registration through invitations
+- Login and logout
+- Administrator account
+- Member management
+- Permissions
+
+### Stage 3 – Movie Management
+- TMDB integration
+- Movie search
+- Add movies
+- Movie lists
+- Movie details and artwork
+
+### Stage 4 – Member Activity
+- Watched status
+- Individual ratings
+- Reviews
+- Skipped status
+- Shared activity display
+- Blind-rating logic
+
+### Stage 5 – Movie Night (Basic UI for Testing)
+- Backend: Main app functionality (movie lists, browsing, ratings, reviews)
+- **Frontend: Basic wireframe UI to test main application features**
+  - Home page with movie list display
+  - Movie detail pages
+  - User profile and activity views
+  - Rating/review input forms
+  - Navigation and layout structure
+- Defer optional extras like spinning wheel visual component
+
+### Stage 6 – Notifications
+- In-app notifications
+- Individual notification preferences
+- Additional delivery methods where appropriate
+
+### Stage 7 – Finalisation
+- PWA support
+- Responsive design refinement
+- Security review
+- Automated testing
+- Production Docker configuration
+- Backup and restore documentation
+- Deployment to the homelab
+
+The development order may be adjusted where there is a good technical reason.
 
 ---

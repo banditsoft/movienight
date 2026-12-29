@@ -7,15 +7,6 @@ import { dirname, join } from 'path'
 export default defineConfig(({ mode }) => ({
   plugins: [vue()],
   base: './',
-  server: {
-    port: 3000,
-    proxy: {
-      '/api': {
-        target: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
-        changeOrigin: true
-      }
-    }
-  },
   build: {
     outDir: 'dist',
     sourcemap: true,

@@ -2,10 +2,12 @@ FROM node:18-alpine as build
 
 WORKDIR /app
 
+COPY vite.config.ts tsconfig.json ./
 COPY package*.json ./
-RUN npm ci
+RUN npm install
 
 COPY . .
+ENV VITE_API_BASE_URL=http://localhost:8000
 RUN npm run build
 
 FROM nginx:alpine

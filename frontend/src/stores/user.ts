@@ -14,7 +14,7 @@ export const useUserStore = defineStore('user', () => {
   const userInfo = ref<UserInfo | null>(null)
   const isAuthenticated = ref(false)
   
-  async fetchUserInfo(): Promise<void> {
+  const fetchUserInfo = async (): Promise<void> => {
     try {
       // In production, this would require authentication headers
       // For now, we'll simulate with a basic check
@@ -27,13 +27,13 @@ export const useUserStore = defineStore('user', () => {
     }
   }
   
-  logout(): void {
+  const logout = () => {
     userInfo.value = null
     isAuthenticated.value = false
     localStorage.removeItem('is_auth')
   }
   
-  login(): void {
+  const login = () => {
     isAuthenticated.value = true
     localStorage.setItem('is_auth', 'true')
   }

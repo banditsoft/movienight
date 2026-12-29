@@ -555,6 +555,111 @@ def delete_rating(movie_id: int, rating_id: str, session: Session = Depends(get_
     return {"message": "Rating deleted successfully"}
 
 
+@app.get("/movies/{movie_id}/reviews")
+def get_movie_reviews(movie_id: int, session: Session = Depends(get_session)):
+    """Get all reviews for a movie."""
+    movie = session.get(Movie, movie_id)
+    if movie is None:
+        raise HTTPException(status_code=404, detail="Movie not found")
+    
+    reviews = session.query(Review).filter(Review.movie_id == movie_id).all()
+    
+    return [
+        {
+            "user_id": review.user_id,
+            "review_text": review.review_text,
+            "created_at": review.created_at.isoformat(),
+        }
+        for review in reviews
+    ]
+
+
+@app.post("/movies/{movie_id}/reviews")
+def submit_review(movie_id: int, review_data: dict, session: Session = Depends(get_session)):
+    """Submit a review for a movie (max 140 characters)."""
+    # Extract fields from dict or Review model
+    user_id = review_data.get("user_id") if isinstance(review_data, dict) else review_data.user_id
+    review_text = review_data.get("review_text", "") if isinstance(review_data, dict) else review_data.review_text
+    
+    # Check character limit (140 chars for "tweet-style" reviews)
+    if len(review_text) > 140:
+        raise HTTPException(status_code=400, detail="Review text must be 140 characters or less")
+    
+    # Check if user already reviewed this movie
+    existing_review = session.get(Review, f"{movie_id}")
+    # More robust check - query by both user and movie
+    existing_review = session.query(Review).filter(
+        Review.user_id == user_id,
+        Review.movie_id == movie_id
+    ).first()
+    
+    if existing_review is not None:
+        raise HTTPException(status_code=400, detail="You have already reviewed this movie")
+    
+    # Create new review
+    review = Review(
+        user_id=user_id,
+        movie_id=movie_id,
+        review_text=review_text,
+    )
+    session.add(review)
+    session.commit()
+    
+    return {
+        "message": "Review submitted successfully",
+        "review_id": str(review.id),
+        "review_text": review_text,
+    }
+
+
+@app.put("/reviews/{review_id}")
+def update_review(review_id: str, review_update: dict, session: Session = Depends(get_session)):
+    """Update an existing review."""
+    # Find the review by ID (we need to query all reviews since there's no single PK field)
+    reviews = session.query(Review).filter(Review.id == review_id).all()
+    
+    if not reviews:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    review = reviews[0]
+    update_data = review_update
+    
+    # Update fields if provided in the request
+    if "review_text" in update_data and update_data["review_text"]:
+        review.review_text = update_data["review_text"][:140]  # Enforce max length
+        review.created_at = datetime.utcnow()  # Update timestamp on edit
+    
+    session.add(review)
+    session.commit()
+    
+    return {
+        "message": "Review updated successfully",
+        "review_id": str(review_id),
+        "review_text": review.review_text,
+    }
+
+
+@app.delete("/movies/{movie_id}/reviews/{review_id}")
+def delete_review(movie_id: int, review_id: str, session: Session = Depends(get_session)):
+    """Delete a review."""
+    # Find the review by ID (we need to query all reviews since there's no single PK field)
+    reviews = session.query(Review).filter(Review.id == review_id).all()
+    
+    if not reviews:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    review = reviews[0]
+    
+    # Verify the movie matches (prevent deleting reviews from other movies with same ID)
+    if review.movie_id != movie_id:
+        raise HTTPException(status_code=400, detail="Review does not belong to this movie")
+    
+    session.delete(review)
+    session.commit()
+    
+    return {"message": "Review deleted successfully"}
+
+
 @app.post("/movies/{movie_id}/skip")
 def skip_movie(movie_id: int, skip_data: dict, session: Session = Depends(get_session)):
     """Log that a user skipped a movie."""

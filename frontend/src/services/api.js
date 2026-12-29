@@ -29,7 +29,7 @@ export async function fetchMovies() {
 /**
  * Get a single movie by ID
  */
-export async function fetchMovie(id) {
+export async function getMovie(id) {
   try {
     const response = await fetch(`${API_BASE}/movies/${id}`)
     if (!response.ok) throw new Error('Failed to fetch movie')
@@ -248,6 +248,60 @@ export async function getSkipLog(userId, movieId) {
     console.error('Error fetching skip log:', error)
     // Return null for development
     return null
+  }
+}
+
+/**
+ * Default export providing an Axios-like API interface
+ */
+export default {
+  get: async (url, options = {}) => {
+    const response = await fetch(`${API_BASE}${url}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    })
+    if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+    return response.json()
+  },
+  
+  post: async (url, data = null, options = {}) => {
+    const response = await fetch(`${API_BASE}${url}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      },
+      body: data ? JSON.stringify(data) : null,
+      ...options
+    })
+    if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+    return response.json()
+  },
+  
+  put: async (url, data = null, options = {}) => {
+    const response = await fetch(`${API_BASE}${url}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      },
+      body: data ? JSON.stringify(data) : null,
+      ...options
+    })
+    if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+    return response.json()
+  },
+  
+  delete: async (url, options = {}) => {
+    const response = await fetch(`${API_BASE}${url}`, {
+      method: 'DELETE',
+      ...options
+    })
+    if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+    return response.json()
   }
 }
 

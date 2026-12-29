@@ -152,6 +152,7 @@ class Invite(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(unique=True, index=True, nullable=False, max_length=255)
     invited_by_user_id: int = Field(foreign_key="users.id", index=True, nullable=False)
+    invites_email: str | None = Field(default=None, max_length=255)  # Email address to send invite to
     expires_at: datetime = Field(nullable=False)
     is_used: bool = Field(default=False, nullable=False)
     created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)

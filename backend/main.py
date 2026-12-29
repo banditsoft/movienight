@@ -16,6 +16,10 @@ from db.database import get_engine, get_session, init_db_tables
 from db.models import User, UserSettings, Invite, Movie, Rating, Review, SkipLog, UserSkip
 import json
 
+# Import TMDB service
+from tmdb.tmdb import TMDBService
+tmdb_service = TMDBService()
+
 # Initialize FastAPI app
 app = FastAPI(
     title="The Fellowship of the Reel",
@@ -384,6 +388,118 @@ def delete_movie(movie_id: int, session: Session = Depends(get_session)):
     return {"message": "Movie deleted successfully"}
 
 
+@app.get("/movies/search")
+def search_movies(query: str, limit: int = 10):
+    """Search for movies using TMDB API."""
+    try:
+        tmdb_results = tmdb_service.search_movies(query=query, limit=limit)
+        
+        # Create movie objects from TMDB results
+        movies = []
+        for result in tmdb_results:
+            # Fetch full movie details
+            full_movie = tmdb_service.get_movie_by_id(result['id'])
+            
+            # Check if movie already exists
+            existing = session.get(Movie, str(full_movie['tmdb_id']))
+            
+            if existing is None:
+                # Create new movie object
+                movie = Movie(
+                    id=str(full_movie['tmdb_id']),  # Use TMDB ID as primary key
+                    title=full_movie['title'],
+                    overview=full_movie.get('overview', ''),
+                    release_date=full_movie.get('release_date'),
+                    original_title=full_movie.get('original_title', full_movie.get('title', '')),
+                    tmdb_id=full_movie['tmdb_id']
+                )
+                session.add(movie)
+            else:
+                # Update existing movie with new data
+                existing.title = full_movie['title']
+                existing.overview = full_movie.get('overview', '')
+                existing.release_date = full_movie.get('release_date')
+                existing.original_title = full_movie.get('original_title', existing.original_title)
+            
+            session.add(existing)
+        
+        session.commit()
+        
+        # Return the movies with partial overviews for display
+        return [
+            {
+                "id": movie.id,
+                "title": movie.title,
+                "overview": movie.overview[:250] + "..." if movie.overview and len(movie.overview) > 250 else movie.overview,
+                "release_date": movie.release_date,
+                "original_title": movie.original_title,
+                "tmdb_id": movie.tmdb_id,
+            }
+            for movie in movies
+        ]
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.post("/movies/add-tmdb")
+def add_movie_from_tmdb(tmdb_data: dict):
+    """Add a movie directly from TMDB data."""
+    tmdb_id = tmdb_data.get('tmdb_id')
+    
+    # Check if movie already exists
+    existing = session.get(Movie, str(tmdb_id))
+    if existing is not None:
+        return {"message": "Movie already exists", "movie": {
+            "id": existing.id,
+            "title": existing.title,
+            "overview": existing.overview,
+            "release_date": existing.release_date,
+            "tmdb_id": existing.tmdb_id
+        }}
+    
+    # Fetch full movie details from TMDB
+    full_movie = tmdb_service.get_movie_by_id(tmdb_id)
+    
+    # Create new movie object
+    movie = Movie(
+        id=str(tmdb_id),  # Use TMDB ID as primary key
+        title=full_movie['title'],
+        overview=full_movie.get('overview', ''),
+        release_date=full_movie.get('release_date'),
+        original_title=full_movie.get('original_title', full_movie.get('title', '')),
+        tmdb_id=tmdb_id
+    )
+    
+    session.add(movie)
+    session.commit()
+    
+    return {"message": "Movie added successfully", "movie": {
+        "id": movie.id,
+        "title": movie.title,
+        "overview": movie.overview,
+        "release_date": movie.release_date,
+        "tmdb_id": movie.tmdb_id
+    }}
+
+
+@app.get("/movies/{movie_id}")
+def get_movie_details(movie_id: int, session: Session = Depends(get_session)):
+    """Get full details of a specific movie."""
+    movie = session.get(Movie, movie_id)
+    
+    if movie is None:
+        raise HTTPException(status_code=404, detail="Movie not found")
+    
+    return {
+        "id": movie.id,
+        "title": movie.title,
+        "overview": movie.overview,
+        "release_date": movie.release_date,
+        "original_title": movie.original_title,
+        "tmdb_id": movie.tmdb_id
+    }
+
+
 @app.get("/movies/{movie_id}/ratings")
 def get_movie_ratings(movie_id: int, session: Session = Depends(get_session)):
     """Get all ratings for a movie."""
@@ -471,6 +587,177 @@ def get_skip_logs(movie_id: int, session: Session = Depends(get_session)):
             "timestamp": log.timestamp.isoformat() if hasattr(log, 'timestamp') else None,
         }
         for log in skip_logs
+    ]
+
+
+@app.post("/invites")
+def create_invite(invite_data: dict, session: Session = Depends(get_session)):
+    """Create an invite for a user to join the movie club."""
+    from datetime import datetime, timedelta
+    
+    recipient_email = invite_data.get("email")
+    inviter_id = invite_data.get("inviter_id")  # User ID of the person sending the invite
+    inviter_name = invite_data.get("inviter_name")
+    invites_email = invite_data.get("email", None)  # Optional additional field
+    
+    if not recipient_email:
+        raise HTTPException(status_code=400, detail="Email address is required")
+    
+    # Get the inviter user
+    if inviter_id:
+        inviter = session.get(User, inviter_id)
+        if inviter is None or not inviter.is_active:
+            raise HTTPException(status_code=403, detail="Inviter must be an active user")
+        invited_by_user_id = inviter.id
+    else:
+        # Fallback: use email if no ID provided (for development/testing)
+        invite_email_to_check = invite_data.get("inviter_email", recipient_email)
+        user_from_email = session.get(User, invite_email_to_check)
+        if user_from_email:
+            invited_by_user_id = user_from_email.id
+            inviter_name = user_from_email.display_name
+        else:
+            # For development - allow any email for testing invites
+            invited_by_user_id = 1  # Default to a test admin user
+            inviter_name = "Admin"
+    
+    # Check if invite already exists (regardless of expiration)
+    existing_invite = session.get(Invite, recipient_email)
+    if existing_invite is not None:
+        # If old invite expired, reuse it and update expiration
+        if existing_invite.created_at < datetime.now() - timedelta(days=30):
+            existing_invite.expires_at = datetime.now() + timedelta(days=30)
+            existing_invite.invited_by_user_id = invited_by_user_id
+            session.add(existing_invite)
+            session.commit()
+            return {
+                "message": "Invite refreshed (previous invite expired, reused)",
+                "invite_id": str(existing_invite.id),
+                "email": existing_invite.email,
+                "invited_by": existing_invite.invites_email or "",
+                "expires_at": existing_invite.expires_at.isoformat(),
+            }
+        else:
+            raise HTTPException(status_code=400, detail="This email has already been invited")
+    
+    # Create the new invite (30 days from now)
+    expires_at = datetime.now() + timedelta(days=30)
+    
+    invite = Invite(
+        email=recipient_email,
+        invites_email=invites_email or recipient_email,  # Store email for sending
+        invited_by_user_id=invited_by_user_id,
+        expires_at=expires_at,
+        is_used=False,
+    )
+    session.add(invite)
+    session.commit()
+    
+    # TODO: Send email notification - placeholder for now
+    # In production, integrate with an SMTP server or email service
+    # Example: send_invite_email(recipient_email, invite_id, inviter_name)
+    # print(f"Email would be sent to {recipient_email} via invite #{invite.id}")
+    
+    return {
+        "message": "Invite created successfully",
+        "invite_id": str(invite.id),
+        "email": invite.email,
+        "invited_by": inviter_name or "",
+        "expires_at": invite.expires_at.isoformat(),
+    }
+
+
+@app.post("/invites/{invite_id}/accept")
+def accept_invite(invite_id: str, session: Session = Depends(get_session)):
+    """Accept an invite and register the user."""
+    from datetime import datetime, timedelta
+    
+    invite_id_int = int(invite_id)
+    invite = session.get(Invite, invite_id_int)
+    
+    if invite is None:
+        raise HTTPException(status_code=404, detail="Invite not found")
+    
+    # Check if invite has expired (30 days from creation)
+    thirty_days_ago = datetime.now() - timedelta(days=30)
+    if invite.created_at < thirty_days_ago:
+        raise HTTPException(status_code=400, detail="Invite has expired")
+    
+    # Verify the email matches to prevent replay attacks (in production, verify against URL token)
+    # For now, we trust the invite system. In production, add a secure token to the invite link
+    
+    # Check if user with this email already exists (to prevent duplicates)
+    existing_user = session.get(User, invite.email)
+    if existing_user is not None:
+        return {
+            "message": "User already exists",
+            "user": {
+                "id": existing_user.id,
+                "email": existing_user.email,
+                "username": existing_user.username,
+            }
+        }
+    
+    # Create the user from the invite email
+    import secrets
+    username = f"user_{invite.email.split('@')[0]}"  # Simple username derivation
+    
+    new_user = User(
+        email=invite.email,
+        username=username,
+        hashed_password=secrets.token_hex(32),
+        is_active=True,
+    )
+    
+    session.add(new_user)
+    session.commit()
+    
+    # Mark the invite as used
+    invite.is_used = True
+    session.add(invite)
+    session.commit()
+    
+    # Create user settings
+    user_settings = UserSettings(user_id=new_user.id)
+    session.add(user_settings)
+    session.commit()
+    
+    return {
+        "message": "Invite accepted successfully",
+        "user": {
+            "id": new_user.id,
+            "email": new_user.email,
+            "username": new_user.username,
+        },
+        "invite_id": str(invite_id_int),
+    }
+
+
+@app.get("/invites")
+def list_invites(session: Session = Depends(get_session)):
+    """List all active invites (non-expired and not yet used)."""
+    from datetime import datetime, timedelta
+    
+    thirty_days_ago = datetime.now() - timedelta(days=30)
+    
+    # Query for active invites (not expired and not used)
+    stmt = select(Invite).where(
+        col(Invite.created_at) > thirty_days_ago,
+        Invite.is_used == False,
+    )
+    invites = session.exec(stmt).all()
+    
+    return [
+        {
+            "id": str(invite.id),
+            "email": invite.email,
+            "invited_by_user_id": invite.invited_by_user_id,
+            "invites_email": invite.invites_email or "",
+            "expires_at": invite.expires_at.isoformat(),
+            "is_used": invite.is_used,
+            "created_at": invite.created_at.isoformat(),
+        }
+        for invite in invites
     ]
 
 

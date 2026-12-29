@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{vue,js,ts,jsx,tsx}",
@@ -8,18 +9,18 @@ export default {
     extend: {
       colors: {
         navy: {
-          950: '#0a0f1c',
-          900: '#0f1629',
-          850: '#131b31',
-          800: '#18223a',
-          750: '#1e2942',
-          700: '#263350',
-          600: '#334468',
+          950: 'rgb(var(--surface-950) / <alpha-value>)',
+          900: 'rgb(var(--surface-900) / <alpha-value>)',
+          850: 'rgb(var(--surface-850) / <alpha-value>)',
+          800: 'rgb(var(--surface-800) / <alpha-value>)',
+          750: 'rgb(var(--surface-750) / <alpha-value>)',
+          700: 'rgb(var(--surface-700) / <alpha-value>)',
+          600: 'rgb(var(--surface-600) / <alpha-value>)',
         },
         brand: {
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
+          500: 'rgb(var(--brand-500) / <alpha-value>)',
+          600: 'rgb(var(--brand-600) / <alpha-value>)',
+          700: 'rgb(var(--brand-700) / <alpha-value>)',
         },
       },
       fontFamily: {

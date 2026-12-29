@@ -2,8 +2,52 @@
   <div class="max-w-2xl space-y-6">
     <div>
       <h1 class="text-3xl font-bold tracking-tight text-white">Settings</h1>
-      <p class="text-slate-300 mt-1 text-[15px]">Manage your profile, password, and notification preferences.</p>
+      <p class="text-slate-300 mt-1 text-[15px]">Manage your profile, appearance, password, and notification preferences.</p>
     </div>
+
+    <!-- Appearance -->
+    <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
+      <div>
+        <h2 class="text-lg font-bold text-white">Appearance</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Choose light, dark, or match your device, plus an accent color theme.</p>
+      </div>
+
+      <div>
+        <div class="text-xs font-medium text-slate-300 mb-2">Theme Mode</div>
+        <div class="grid grid-cols-3 gap-2 max-w-sm">
+          <button
+            v-for="opt in modeOptions"
+            :key="opt.id"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors"
+            :class="themeStore.mode === opt.id
+              ? 'bg-brand-500 border-brand-500 text-white shadow-sm'
+              : 'bg-navy-900 border-navy-700 text-slate-300 hover:bg-navy-800'"
+            @click="themeStore.setMode(opt.id)"
+          >
+            <component :is="opt.icon" class="h-4 w-4" />
+            <span>{{ opt.label }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-xs font-medium text-slate-300 mb-2">Accent Color</div>
+        <div class="flex flex-wrap gap-2.5">
+          <button
+            v-for="opt in ACCENT_OPTIONS"
+            :key="opt.id"
+            type="button"
+            class="h-8 w-8 rounded-full border-2 transition-transform hover:scale-110"
+            :class="themeStore.accent === opt.id ? 'border-slate-100 ring-2 ring-brand-500/40 scale-110' : 'border-transparent'"
+            :style="{ backgroundColor: opt.swatch }"
+            :title="opt.label"
+            :aria-label="`${opt.label} accent theme`"
+            @click="themeStore.setAccent(opt.id)"
+          />
+        </div>
+      </div>
+    </section>
 
     <!-- Profile -->
     <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
@@ -131,17 +175,26 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { Monitor, Moon, Sun } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useMembersStore } from '@/stores/members'
+import { ACCENT_OPTIONS, useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
 import type { User, UserSettings } from '@/types'
 import { AVATAR_COLORS } from '@/utils/avatar'
 
 const auth = useAuthStore()
 const membersStore = useMembersStore()
+const themeStore = useThemeStore()
 const toast = useToastStore()
+
+const modeOptions: { id: ThemeMode; label: string; icon: typeof Moon }[] = [
+  { id: 'dark', label: 'Dark', icon: Moon },
+  { id: 'light', label: 'Light', icon: Sun },
+  { id: 'system', label: 'System', icon: Monitor },
+]
 
 const profile = reactive({
   display_name: auth.user?.display_name || '',

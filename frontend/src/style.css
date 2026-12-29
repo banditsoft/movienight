@@ -2,11 +2,81 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Surface tokens — Dark mode (default, matches docs/design/concept.png) */
+:root {
+  --surface-950: 10 15 28;    /* #0a0f1c */
+  --surface-900: 15 22 41;    /* #0f1629 */
+  --surface-850: 19 27 49;    /* #131b31 */
+  --surface-800: 24 34 58;    /* #18223a */
+  --surface-750: 30 41 66;    /* #1e2942 */
+  --surface-700: 38 51 80;    /* #263350 */
+  --surface-600: 51 68 104;   /* #334468 */
+
+  /* Default accent: Blue (#3b82f6) */
+  --brand-500: 59 130 246;
+  --brand-600: 37 99 235;
+  --brand-700: 29 78 216;
+}
+
+/* Surface tokens — Light mode */
+html.light {
+  --surface-950: 241 245 249; /* #f1f5f9 */
+  --surface-900: 255 255 255; /* #ffffff */
+  --surface-850: 255 255 255; /* #ffffff */
+  --surface-800: 241 245 249; /* #f1f5f9 */
+  --surface-750: 226 232 240; /* #e2e8f0 */
+  --surface-700: 203 213 225; /* #cbd5e1 */
+  --surface-600: 148 163 184; /* #94a3b8 */
+}
+
+/* Accent themes matching the profile avatar color options */
+html[data-accent='blue'] {
+  --brand-500: 59 130 246;
+  --brand-600: 37 99 235;
+  --brand-700: 29 78 216;
+}
+html[data-accent='violet'] {
+  --brand-500: 124 58 237;
+  --brand-600: 109 40 217;
+  --brand-700: 91 33 182;
+}
+html[data-accent='green'] {
+  --brand-500: 34 197 94;
+  --brand-600: 22 163 74;
+  --brand-700: 21 128 61;
+}
+html[data-accent='cyan'] {
+  --brand-500: 6 182 212;
+  --brand-600: 8 145 178;
+  --brand-700: 14 116 144;
+}
+html[data-accent='pink'] {
+  --brand-500: 236 72 153;
+  --brand-600: 219 39 119;
+  --brand-700: 190 24 93;
+}
+html[data-accent='amber'] {
+  --brand-500: 245 158 11;
+  --brand-600: 217 119 6;
+  --brand-700: 180 83 9;
+}
+html[data-accent='indigo'] {
+  --brand-500: 99 102 241;
+  --brand-600: 79 70 229;
+  --brand-700: 67 56 202;
+}
+html[data-accent='emerald'] {
+  --brand-500: 16 185 129;
+  --brand-600: 5 150 105;
+  --brand-700: 4 120 87;
+}
+
 @layer base {
   html,
   body {
     @apply bg-navy-950 text-slate-100 font-sans antialiased;
     min-height: 100%;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   * {
@@ -14,21 +84,53 @@
   }
 }
 
-/* Subtle dark scrollbars */
+/* Light-mode text contrast adjustments */
+html.light body {
+  color: #0f172a;
+}
+html.light .text-white {
+  color: #0f172a;
+}
+html.light .text-slate-100 {
+  color: #0f172a;
+}
+html.light .text-slate-200 {
+  color: #1e293b;
+}
+html.light .text-slate-300 {
+  color: #334155;
+}
+html.light .text-slate-400 {
+  color: #475569;
+}
+html.light .text-slate-500 {
+  color: #64748b;
+}
+/* Keep crisp white text inside filled accent / status buttons and avatars */
+html.light .bg-brand-500,
+html.light .bg-brand-500 .text-white,
+html.light .from-brand-500,
+html.light .bg-rose-600,
+html.light .bg-emerald-500,
+html.light .text-white[style*='background-color'] {
+  color: #ffffff;
+}
+
+/* Subtle scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f1629;
+  background: rgb(var(--surface-900));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #263350;
+  background: rgb(var(--surface-700));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334468;
+  background: rgb(var(--surface-600));
 }

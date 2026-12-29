@@ -1,37 +1,57 @@
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: filmclub_db
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: filmclub
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: secret
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: ${POSTGRES_DB:-filmclub}
+      POSTGRES_USER: ${POSTGRES_USER:-filmclub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-filmclub_dev_secret}
     volumes:
-      - ./data/db:/var/lib/postgresql/data
+      - filmclub_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-filmclub} -d ${POSTGRES_DB:-filmclub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: filmclub_backend
+    restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql://user:secret@db:5432/filmclub
+      DATABASE_URL: postgresql://${POSTGRES_USER:-filmclub}:${POSTGRES_PASSWORD:-filmclub_dev_secret}@db:5432/${POSTGRES_DB:-filmclub}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key-change-in-production}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3001}
+      DEBUG: ${DEBUG:-false}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: filmclub_frontend
+    restart: unless-stopped
     ports:
-      - "3000:80"
+      - "3001:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   filmclub_db_data:

@@ -1,261 +1,168 @@
 <template>
   <div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-gray-800 rounded-lg p-6">
-      <button @click="$router.back()" class="text-sm text-gray-400 hover:text-white transition-colors mb-2">
-        ← Back to Activity
-      </button>
+    <router-link
+      to="/members"
+      class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors"
+    >
+      <ArrowLeft class="h-4 w-4" />
+      Back to Members
+    </router-link>
 
-      <!-- Loading state -->
-      <div v-if="loading" class="flex flex-col items-center justify-center py-12">
-        <svg class="animate-spin h-10 w-10 text-blue-400 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-        <p class="text-gray-400">Loading profile...</p>
-      </div>
+    <div v-if="loading" class="py-16 flex justify-center">
+      <div class="h-8 w-8 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
+    </div>
 
-      <!-- User Info -->
-      <div v-else-if="user" class="space-y-4">
-        <!-- User Info -->
-        <div class="flex items-center gap-6">
-          <div class="w-24 h-24 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-3xl font-bold">
-            {{ getInitials(user.display_name || user.email) }}
-          </div>
-          
-          <div class="flex-1 space-y-2">
-            <div class="flex justify-between items-start">
-              <h1 class="text-2xl font-bold text-white">{{ user.display_name || 'User ' + user.id }}</h1>
-              <span v-if="user.email" class="text-sm text-gray-400 bg-gray-700 px-3 py-1 rounded-full">
-                {{ user.email }}
+    <div v-else-if="error" class="rounded-2xl bg-navy-850 border border-navy-700 p-10 text-center">
+      <p class="text-rose-300">{{ error }}</p>
+    </div>
+
+    <template v-else-if="profile">
+      <!-- Member Header -->
+      <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+          <UserAvatar
+            :name="profile.member.display_name"
+            :color="profile.member.avatar_color"
+            size="lg"
+          />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2.5">
+              <h1 class="text-2xl font-bold text-white truncate">{{ profile.member.display_name }}</h1>
+              <span
+                v-if="profile.member.is_online"
+                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-medium"
+              >
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Online
               </span>
             </div>
-            
-            <div v-if="user.created_at" class="flex items-center gap-2 text-sm text-gray-400">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              Joined {{ formatDate(user.created_at) }}
+            <p class="text-sm text-slate-400 mt-0.5">
+              Joined {{ formatDate(profile.member.created_at) }}
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-navy-700/60">
+          <div class="rounded-xl bg-navy-900 p-3.5 text-center">
+            <div class="text-2xl font-bold text-emerald-400">{{ profile.member.movies_watched }}</div>
+            <div class="text-xs text-slate-400">Watched</div>
+          </div>
+          <div class="rounded-xl bg-navy-900 p-3.5 text-center">
+            <div class="text-2xl font-bold text-amber-400">{{ profile.member.ratings_count }}</div>
+            <div class="text-xs text-slate-400">Rated</div>
+          </div>
+          <div class="rounded-xl bg-navy-900 p-3.5 text-center">
+            <div class="text-2xl font-bold text-brand-500">{{ profile.member.reviews_count }}</div>
+            <div class="text-xs text-slate-400">Reviews</div>
+          </div>
+          <div class="rounded-xl bg-navy-900 p-3.5 text-center">
+            <div class="text-2xl font-bold text-rose-400">{{ profile.member.skips_count }}</div>
+            <div class="text-xs text-slate-400">Skipped</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ratings (respecting blind-rating rule) -->
+      <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
+        <h2 class="text-lg font-bold text-white">Ratings</h2>
+        <div v-if="profile.ratings.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <router-link
+            v-for="item in profile.ratings"
+            :key="item.movie.id"
+            :to="`/movies/${item.movie.id}`"
+            class="flex items-center justify-between gap-3 rounded-xl bg-navy-900 border border-navy-700/70 p-3 hover:border-brand-500/50 transition-colors"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="h-12 w-9 shrink-0 rounded overflow-hidden bg-navy-800 flex items-center justify-center">
+                <img v-if="item.movie.poster_url" :src="item.movie.poster_url" class="h-full w-full object-cover" />
+                <Film v-else class="h-4 w-4 text-slate-500" />
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-white truncate">{{ item.movie.title }}</div>
+                <div class="text-xs text-slate-500">{{ formatRelativeTime(item.updated_at) }}</div>
+              </div>
             </div>
-          </div>
-        </div>
-
-        <!-- Stats grid - use merged activity fields -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-gray-700">
-          <div class="text-center">
-            <div class="text-3xl font-bold text-blue-400">{{ user.movie_ratings_count || user.movie_ratings?.length || 0 }}</div>
-            <div class="text-sm text-gray-400">Movies Rated</div>
-          </div>
-          
-          <div class="text-center">
-            <div class="text-3xl font-bold text-yellow-400">{{ user.total_reviews_written || user.reviews_written || 0 }}</div>
-            <div class="text-sm text-gray-400">Reviews Written</div>
-          </div>
-          
-          <div class="text-center">
-            <div class="text-3xl font-bold text-red-400">{{ user.total_skips || user.skips_count || 0 }}</div>
-            <div class="text-sm text-gray-400">Movies Skipped</div>
-          </div>
-          
-          <div class="text-center">
-            <div class="text-3xl font-bold text-green-400">{{ user.watched_count || user.movies_watched?.length || 0 }}</div>
-            <div class="text-sm text-gray-400">Movies Watched</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Error state -->
-      <div v-else-if="error" class="text-center py-12 bg-gray-800 rounded-lg">
-        <p class="text-red-400">{{ error }}</p>
-        <button @click="$router.back()" class="mt-4 text-blue-400 hover:text-blue-300">
-          ← Back to Activity
-        </button>
-      </div>
-
-    </div>
-
-    <!-- User's Watched Movies -->
-    <div v-if="user?.movie_ratings && user.movie_ratings.length > 0" class="bg-gray-800 rounded-lg p-6">
-      <h2 class="text-xl font-semibold text-white mb-4">Watched Movies</h2>
-      
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div v-for="movie in user.movie_ratings.slice(0, 8)" :key="movie.id" class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-700 relative hover:opacity-90 transition-opacity cursor-pointer" @click="navigateToMovie(movie.tmdb_id)">
-          <img 
-            v-if="movie.poster_path"
-            :src="movie.poster_path" 
-            :alt="movie.title || 'Unknown'"
-            class="w-full h-full object-cover"
-          />
-          <div v-else class="w-full h-full flex items-center justify-center text-gray-500 text-sm">
-            No poster
-          </div>
-          
-          <!-- Overlay -->
-          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent flex flex-col justify-end p-3">
-            <p class="text-white text-xs truncate">{{ movie.title || 'Unknown' }}</p>
-            <p :class="getRatingColor(movie.rating_value)" class="text-sm font-bold">{{ movie.rating_value }} ★</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- View all button -->
-      <button @click="viewAllMovies" class="mt-4 text-blue-400 hover:text-blue-300 text-sm">
-        View all {{ user.movie_ratings.length }} movies →
-      </button>
-    </div>
-
-    <!-- Reviews Section -->
-    <div v-if="user?.reviews_written > 0 && reviews" class="bg-gray-800 rounded-lg p-6">
-      <h2 class="text-xl font-semibold text-white mb-4">Reviews</h2>
-      
-      <div v-if="reviews.length > 0" class="space-y-4 max-h-96 overflow-y-auto pr-2">
-        <div v-for="review in reviews" :key="review.id" class="bg-gray-750 rounded-lg p-4 hover:bg-gray-700 transition-colors">
-          <div class="flex justify-between items-start mb-2">
-            <span class="text-gray-300 text-sm">{{ review.title || 'Unknown' }}</span>
-            <span :class="getRatingColor(review.rating_value)" class="text-sm font-bold">{{ review.rating_value }} ★</span>
-          </div>
-          <p v-if="review.comment" class="text-gray-400 text-sm italic">"'{{ review.comment }}'"</p>
-          <p v-else class="text-gray-500 text-xs">No comments provided</p>
-          <span class="text-xs text-gray-600">Added {{ formatDate(review.created_at) }}</span>
-        </div>
-      </div>
-
-      <div v-else class="text-center py-4 text-gray-500 text-sm">
-        No reviews written yet
-      </div>
-    </div>
-
-    <!-- Skips Logs Section -->
-    <div v-if="skips.length > 0" class="bg-gray-800 rounded-lg p-6">
-      <h2 class="text-xl font-semibold text-white mb-4">Skipped Movies</h2>
-      
-      <div v-if="skips.length > 0" class="space-y-3 max-h-96 overflow-y-auto pr-2">
-        <div v-for="skip in skips" :key="skip.id" class="bg-gray-750 rounded-lg p-4 hover:bg-gray-700 transition-colors">
-          <div class="flex items-center gap-3">
-            <img 
-              v-if="skip.movie?.poster_path"
-              :src="skip.movie.poster_path" 
-              :alt="skip.movie.title || 'Unknown'"
-              class="w-16 h-24 object-cover rounded bg-gray-700"
-            />
-            <div v-else class="w-16 h-24 bg-gray-700 rounded flex items-center justify-center">
-              <span class="text-gray-500 text-xs">No poster</span>
-            </div>
-            
-            <div class="flex-1 min-w-0">
-              <p class="text-white text-sm font-medium truncate">{{ skip.movie?.title || 'Unknown Movie' }}</p>
-              <p v-if="skip.reason" class="text-gray-400 text-xs mt-1">{{ skip.reason }}</p>
-              <span class="text-xs text-gray-600">Skipped {{ formatDate(skip.created_at) }}</span>
-            </div>
-            
-            <span :class="getRatingColor(skip.rating_value || 0)" class="text-xs font-bold">
-              {{ skip.rating_value }} ★
+            <span v-if="!item.blind_locked && item.rating_value !== null" class="text-sm font-bold text-amber-400 shrink-0">
+              ★ {{ item.rating_value }}/10
             </span>
-          </div>
+            <span v-else class="inline-flex items-center gap-1 text-xs text-slate-500 shrink-0">
+              <Lock class="h-3.5 w-3.5" />
+              Hidden
+            </span>
+          </router-link>
         </div>
-      </div>
+        <p v-else class="text-sm text-slate-400">No ratings yet.</p>
+      </section>
 
-      <div v-else class="text-center py-4 text-gray-500 text-sm">
-        No movies skipped yet
-      </div>
-    </div>
+      <!-- Reviews -->
+      <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
+        <h2 class="text-lg font-bold text-white">Reviews</h2>
+        <div v-if="profile.reviews.length > 0" class="space-y-3">
+          <router-link
+            v-for="rv in profile.reviews"
+            :key="rv.id"
+            :to="`/movies/${rv.movie.id}`"
+            class="block rounded-xl bg-navy-900 border border-navy-700/70 p-4 hover:border-brand-500/50 transition-colors"
+          >
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-sm font-semibold text-white">{{ rv.movie.title }}</span>
+              <span class="text-xs text-slate-500">{{ formatRelativeTime(rv.updated_at) }}</span>
+            </div>
+            <p class="text-sm text-slate-300">{{ rv.review_text }}</p>
+          </router-link>
+        </div>
+        <p v-else class="text-sm text-slate-400">No reviews written yet.</p>
+      </section>
 
-    <!-- Empty state (only shown if user is null and no errors) -->
-    <div v-if="!user && !error" class="text-center py-12 bg-gray-800 rounded-lg">
-      <p class="text-gray-400">Loading profile...</p>
-    </div>
+      <!-- Skips -->
+      <section v-if="profile.skips.length > 0" class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
+        <h2 class="text-lg font-bold text-white">Skipped Movies</h2>
+        <div class="space-y-2.5">
+          <router-link
+            v-for="sk in profile.skips"
+            :key="sk.id"
+            :to="`/movies/${sk.movie.id}`"
+            class="block rounded-xl bg-navy-900 border border-navy-700/70 p-3.5 hover:border-rose-500/40 transition-colors"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-medium text-white">{{ sk.movie.title }}</span>
+              <span class="text-xs text-slate-500">{{ formatRelativeTime(sk.skipped_at) }}</span>
+            </div>
+            <p v-if="sk.reason" class="text-xs text-slate-400 mt-1">"{{ sk.reason }}"</p>
+          </router-link>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import api from '../services/api.js'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { ArrowLeft, Film, Lock } from 'lucide-vue-next'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { api, extractApiError } from '@/services/api'
+import type { MemberProfile } from '@/types'
+import { formatDate, formatRelativeTime } from '@/utils/formatDate'
 
 const route = useRoute()
-const router = useRouter()
-
-// State
-const user = ref(null)
-const reviews = ref([])
-const skips = ref([])
+const profile = ref<MemberProfile | null>(null)
 const loading = ref(true)
-const error = ref(null)
+const error = ref<string | null>(null)
 
-function getInitials(name): string {
-  if (!name) return '?'
-  return name
-    .trim()
-    .split(' ')
-    .map(n => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-}
-
-function formatDate(dateString): string {
-  if (!dateString) return 'Unknown'
-  const date = new Date(dateString)
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-function getRatingColor(value): string {
-  const colors = ['text-gray-400', 'text-blue-400', 'text-green-400', 'text-yellow-400', 
-                  'text-orange-400', 'text-purple-400', 'text-pink-400', 'text-red-400',
-                  'text-brown-500', 'text-black']
-  return colors[value - 1] || 'text-gray-400'
-}
-
-async function loadProfile(): Promise<void> {
+async function load() {
   loading.value = true
   error.value = null
-  
-  const userId = route.params?.userId
-  if (!userId) return
-
   try {
-    // Fetch user's basic info and profile
-    const response = await api.get(`/users/${userId}`)
-    user.value = { ...response.data }
-    
-    // Merge activity data fields into user object
-    const activityData = await api.get(`/users/${userId}/activity`)
-    user.value = { ...user.value, ...activityData.data }
-    
-    // Fetch reviews for this user
-    const reviewsResponse = await api.get(`/users/${userId}/reviews`)
-    reviews.value = reviewsResponse.data || []
-    
-    // Fetch skip logs for this user
-    const skipsResponse = await api.get(`/users/${userId}/skips`)
-    skips.value = skipsResponse.data || []
+    const { data } = await api.get<MemberProfile>(`/members/${route.params.userId}`)
+    profile.value = data
   } catch (err) {
-    console.error('Error loading profile:', err)
-    error.value = 'Failed to load user profile'
-    user.value = null
+    error.value = extractApiError(err, 'Failed to load member profile')
   } finally {
     loading.value = false
   }
 }
 
-function navigateToMovie(tmdbId): void {
-  router.push(`/movies/${tmdbId}`)
-}
-
-function viewAllMovies(): void {
-  if (user.value?.movie_ratings) {
-    // Navigate to all movies or create a filtered list
-    console.log('Viewing all movies for user:', user.value.id)
-  }
-}
-
-onMounted(() => {
-  loadProfile()
-})
-
-defineExpose({
-  load,
-  user,
-})
-
+onMounted(load)
+watch(() => route.params.userId, load)
 </script>

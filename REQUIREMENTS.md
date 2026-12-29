@@ -1,7 +1,7 @@
 # Film Club App
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.3
+**Document version:** 2.4
 **Last updated:** 29 December 2026
 
 ---
@@ -47,11 +47,11 @@ The application manages five core entities with comprehensive CRUD operations:
 - Social features (following, notifications)
 
 ### Movies
-- Movie database with metadata from external APIs (e.g., OMDb API)
-- Custom titles for group-specific naming
-- Tags/categories and ratings
-- User reviews and ratings
-- Watch status tracking
+- Movie database with metadata from external APIs (**TMDB v3 API**), with manual-entry fallback when `TMDB_API_KEY` is not configured
+- Custom titles for group-specific naming (future enhancement)
+- Tags/categories (genres) and ratings
+- User reviews (max 140 chars) and blind ratings (1–10 IMDb-style)
+- Independent per-user watch status tracking (decoupled from ratings)
 
 ### Groups
 - Private or public club groups
@@ -66,10 +66,10 @@ The application manages five core entities with comprehensive CRUD operations:
 - Integration with calendar systems
 
 ### Comments/Reviews
-- User reviews on movies and events
-- Rating system (1-5 stars)
-- Comment threading for discussions
-- Review moderation by admins
+- Short user reviews on movies (max 140 characters, one per user per movie)
+- Rating system (**1–10 scale**, IMDb-style) with server-side blind-rating reveal
+- Comment threading for discussions (deferred / future enhancement)
+- Review moderation by admins (admin delete supported; broader workflow deferred)
 
 ---
 
@@ -121,10 +121,10 @@ The application implements secure authentication and authorization:
 The admin panel provides system-wide management:
 
 ### Admin Initialization
-- One-time script to create the first admin user
-- Location: `/admin_init.py` in backend
-- Parameters: email, password, display name
-- Creates superuser with full access rights
+- First-run web setup screen (`/setup`, backed by `POST /api/auth/setup`)
+- Automatically shown when zero users exist in the database
+- Creates the initial active admin account (email, display name, password) and signs in immediately
+- Permanently locks once any user exists (`403 Forbidden`)
 
 ### Admin Features
 - User management (create, ban, reset passwords)
@@ -153,10 +153,11 @@ Comprehensive movie management capabilities:
 - Plot summaries and descriptions
 
 ### Rating System
-- User ratings (1-5 stars)
-- Average rating calculation
-- Rating distribution charts
-- Top-rated movies lists
+- User ratings (**1–10 scale**, IMDb-style)
+- Blind-rating logic enforced server-side: other members' ratings and the average stay hidden until the requesting user submits their own rating
+- Average rating calculation (revealed after rating)
+- Rating distribution charts (future enhancement)
+- Top-rated movies lists (future enhancement)
 
 ---
 
@@ -273,17 +274,20 @@ System-wide monitoring and analytics:
 
 Database models for all entities:
 
-### Core Tables
-- Users (id, email, password_hash, name, created_at)
-- Movies (id, title, year, director, rating, description)
-- Groups (id, name, description, settings_json)
-- Events (id, title, movie_id, start_time, location, status)
-- User_Events (user_id, event_id, rsvp_status, created_at)
+### Core Tables (Implemented — Stages 1–5)
+- `users` (id, email, display_name, password_hash, avatar_color, is_active, is_admin, last_seen_at, created_at, updated_at)
+- `user_settings` (id, user_id, notification_new_movies, notification_new_ratings, notification_new_reviews, updated_at)
+- `invites` (id, token, email, invited_by_user_id, expires_at, used_at, used_by_user_id, created_at)
+- `movies` (id, title, original_title, release_year, release_date, overview, poster_url, backdrop_url, genres, runtime, tmdb_id, imdb_id, tmdb_rating, added_by_user_id, created_at, updated_at)
 
-### Relationship Tables
-- Reviews (id, user_id, movie_id, rating, content, created_at)
-- User_Movies (user_id, movie_id, rating, watched_at)
-- Group_Members (group_id, user_id, joined_at)
+### Relationship & Activity Tables (Implemented — Stages 1–5)
+- `watch_statuses` (id, user_id, movie_id, watched_at) — unique `(user_id, movie_id)`, decoupled from ratings
+- `ratings` (id, user_id, movie_id, rating_value [1–10], created_at, updated_at) — unique `(user_id, movie_id)`
+- `reviews` (id, user_id, movie_id, review_text [<=140], created_at, updated_at) — unique `(user_id, movie_id)`
+- `skip_logs` (id, user_id, movie_id, reason [<=140], skipped_at) — unique `(user_id, movie_id)`
+
+### Deferred Tables (Future Stages)
+- Groups, Group_Members, Events, User_Events, Notifications
 
 ---
 
@@ -291,26 +295,32 @@ Database models for all entities:
 
 Backend RESTful API specifications:
 
-### Authentication Endpoints
-- POST /auth/register
-- POST /auth/login
-- POST /auth/logout
-- POST /auth/forgot-password
-- POST /auth/reset-password
+### Authentication & Invite Endpoints (Implemented)
+- `GET /api/auth/bootstrap-status`
+- `POST /api/auth/setup` (one-time admin creation; locked once any user exists)
+- `POST /api/auth/login`
+- `POST /api/auth/register` (requires valid single-use invite token)
+- `GET /api/auth/me`
+- `POST /api/auth/heartbeat` (updates online presence)
+- `POST /api/auth/logout`
+- `GET /api/invites/validate/{token}`
+- `GET / POST /api/invites` (admin only)
+- `DELETE /api/invites/{id}` (admin only)
 
-### Resource Endpoints
-- GET/POST/PUT/DELETE /api/movies
-- GET/POST/PUT/DELETE /api/events
-- GET/POST/PUT/DELETE /api/groups
-- GET/POST/PUT/DELETE /api/users/{id}
-- POST /api/comments
+### Movie & Activity Endpoints (Implemented)
+- `GET /api/movies` (paginated, search, `status=all|watched|unwatched`, counts, `added_by`, `watched_by`)
+- `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}`
+- `GET /api/movies/tmdb/search`, `POST /api/movies/tmdb/import`
+- `POST /api/movies/{id}/watch` (independent per-user watched toggle)
+- `GET / PUT / DELETE /api/movies/{id}/ratings` (1–10 blind-rating enforcement)
+- `GET / POST /api/movies/{id}/reviews`, `PUT / DELETE /api/reviews/{id}` (max 140 chars)
+- `GET / POST / DELETE /api/movies/{id}/skips`
+- `GET /api/members`, `GET /api/members/{id}` (blind-locks unrated movie scores)
+- `PUT /api/profile`, `PUT /api/profile/password`, `GET / PUT /api/profile/settings`
 
-### Admin Endpoints
-- GET /admin/dashboard/stats
-- GET /admin/analytics
-- PUT /admin/users/{id}/reset-password
-- DELETE /admin/users/{id}/ban
-- GET /admin/system-health
+### Deferred Endpoints (Future Stages)
+- Password reset flow (`/auth/forgot-password`, `/auth/reset-password`)
+- Groups, Events/RSVP, and Admin Analytics dashboard endpoints
 
 ---
 
@@ -419,11 +429,10 @@ Performance optimization guidelines:
 Docker Compose deployment configuration:
 
 ### Services
-- PostgreSQL database
-- FastAPI backend
-- Vue 3 frontend build
-- Nginx reverse proxy
-- Redis cache (optional)
+- PostgreSQL 16 database (named Docker volume `filmclub_db_data`)
+- FastAPI backend (port `8000`, API docs at `/api/docs`)
+- Vue 3 frontend served by Nginx reverse proxy (host port **`3001`** → container port `80`; port `3000` is reserved on host)
+- Redis cache (optional, not currently included)
 
 ### Environment Variables
 - Database credentials

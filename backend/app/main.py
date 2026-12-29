@@ -1,26 +1,38 @@
-"""FastAPI application entry point."""
-
+"""Film Club App - FastAPI entry point."""
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import get_settings
+from app.routers import auth, invites, movies, ratings, reviews, skips, users
+
+settings = get_settings()
 
 app = FastAPI(
-    title="Film Club App API",
-    description="A movie club tracking app for The Lord of the Rings fans",
-    version="0.1.0"
+    title=settings.app_name,
+    version="1.0.0",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
 )
 
-# Include routes
-from app.routes.users import router as users_router
-app.include_router(users_router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+API_PREFIX = "/api"
+app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(invites.router, prefix=API_PREFIX)
+app.include_router(movies.router, prefix=API_PREFIX)
+app.include_router(ratings.router, prefix=API_PREFIX)
+app.include_router(reviews.router, prefix=API_PREFIX)
+app.include_router(skips.router, prefix=API_PREFIX)
+app.include_router(users.router, prefix=API_PREFIX)
 
 
-@app.get("/")
-async def read_root():
-    """Health check endpoint."""
-    return {"status": "ready"}
-
-
-@app.get("/api/health")
-async def health_check():
-    """Health check endpoint for load balancers."""
+@app.get("/api/health", tags=["Health"])
+def health_check():
     return {"status": "healthy"}

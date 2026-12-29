@@ -1,0 +1,225 @@
+"""End-to-end API tests covering Stages 1-5 core flows."""
+from fastapi.testclient import TestClient
+
+from app.models import User
+from tests.conftest import login_headers
+
+
+def _create_member(client: TestClient, admin_headers: dict, email: str, display_name: str, password: str = "memberpass123") -> dict:
+    inv = client.post("/api/invites", json={"email": email}, headers=admin_headers)
+    assert inv.status_code == 201, inv.text
+    token = inv.json()["token"]
+
+    check = client.get(f"/api/invites/validate/{token}")
+    assert check.status_code == 200
+    assert check.json()["valid"] is True
+
+    reg = client.post(
+        "/api/auth/register",
+        json={"token": token, "display_name": display_name, "password": password},
+    )
+    assert reg.status_code == 201, reg.text
+    data = reg.json()
+    return {
+        "user": data["user"],
+        "headers": {"Authorization": f"Bearer {data['access_token']}"},
+        "invite_token": token,
+    }
+
+
+def test_health_and_auth_guards(client: TestClient):
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/movies").status_code == 401
+    assert client.get("/api/members").status_code == 401
+    assert client.get("/api/invites").status_code == 401
+
+
+def test_first_run_setup_flow(client: TestClient):
+    assert client.get("/api/auth/bootstrap-status").json()["has_users"] is False
+
+    resp = client.post(
+        "/api/auth/setup",
+        json={
+            "email": "owner@filmclub.local",
+            "display_name": "Owen",
+            "password": "ownerpassword123",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    data = resp.json()
+    assert data["user"]["is_admin"] is True
+    assert data["user"]["is_active"] is True
+    assert data["access_token"]
+
+    assert client.get("/api/auth/bootstrap-status").json()["has_users"] is True
+
+    # Setup endpoint must be permanently locked once any user exists
+    locked = client.post(
+        "/api/auth/setup",
+        json={
+            "email": "attacker@evil.com",
+            "display_name": "Attacker",
+            "password": "badpassword123",
+        },
+    )
+    assert locked.status_code == 403
+
+
+def test_login_and_invite_only_registration(client: TestClient, admin_user: User):
+    assert client.get("/api/auth/bootstrap-status").json()["has_users"] is True
+
+    # Invalid password rejected
+    bad = client.post("/api/auth/login", json={"email": "admin@filmclub.local", "password": "wrong"})
+    assert bad.status_code == 401
+
+    admin_headers = login_headers(client, "admin@filmclub.local", "adminpass123")
+    me = client.get("/api/auth/me", headers=admin_headers)
+    assert me.status_code == 200
+    assert me.json()["is_admin"] is True
+
+    # Invite & register member
+    member = _create_member(client, admin_headers, "jess@example.com", "Jess")
+    assert member["user"]["is_admin"] is False
+
+    # Reusing invite token fails
+    reused = client.get(f"/api/invites/validate/{member['invite_token']}")
+    assert reused.json()["valid"] is False
+
+    # Homelab .local emails are also accepted for invites
+    local_inv = client.post("/api/invites", json={"email": "matt@home.local"}, headers=admin_headers)
+    assert local_inv.status_code == 201, local_inv.text
+
+    # Non-admin cannot create invites
+    forbidden = client.post("/api/invites", json={"email": "x@example.com"}, headers=member["headers"])
+    assert forbidden.status_code == 403
+
+
+def test_independent_watch_status_and_filtering(client: TestClient, admin_user: User):
+    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
+
+    # Owen adds a movie
+    m = client.post(
+        "/api/movies",
+        json={"title": "Dune: Part Two", "release_year": 2024, "genres": ["Sci-Fi"]},
+        headers=owen,
+    )
+    assert m.status_code == 201, m.text
+    movie_id = m.json()["id"]
+
+    # Owen marks watched -> does NOT mark Jess watched
+    tw = client.post(f"/api/movies/{movie_id}/watch", json={}, headers=owen)
+    assert tw.status_code == 200
+    assert tw.json()["watched"] is True
+    assert [u["display_name"] for u in tw.json()["watched_by"]] == ["Owen"]
+
+    owen_watched = client.get("/api/movies?status=watched", headers=owen).json()
+    assert owen_watched["counts"] == {"all": 1, "watched": 1, "unwatched": 0}
+    assert len(owen_watched["items"]) == 1
+
+    jess_all = client.get("/api/movies?status=all", headers=jess).json()
+    assert jess_all["counts"] == {"all": 1, "watched": 0, "unwatched": 1}
+    assert jess_all["items"][0]["my_watched"] is False
+    # Movie remains visible on Jess's list with Owen shown in watched_by
+    assert [u["display_name"] for u in jess_all["items"][0]["watched_by"]] == ["Owen"]
+
+
+def test_blind_ratings_1_to_10_enforcement(client: TestClient, admin_user: User):
+    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
+
+    movie_id = client.post("/api/movies", json={"title": "Interstellar", "release_year": 2014}, headers=owen).json()["id"]
+
+    # Range check
+    bad = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 11}, headers=owen)
+    assert bad.status_code == 422
+
+    # Owen rates 9/10
+    r1 = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 9}, headers=owen)
+    assert r1.status_code == 200
+    assert r1.json()["ratings_revealed"] is True
+    assert r1.json()["average_rating"] == 9.0
+
+    # Jess has NOT rated yet -> Owen's score MUST be hidden on both movie & member profile endpoints
+    jess_view = client.get(f"/api/movies/{movie_id}/ratings", headers=jess).json()
+    assert jess_view["ratings_revealed"] is False
+    assert jess_view["average_rating"] is None
+    assert jess_view["rating_count"] == 1
+    assert jess_view["ratings"][0]["blind_locked"] is True
+    assert jess_view["ratings"][0]["rating_value"] is None
+
+    owen_profile_for_jess = client.get(f"/api/members/{admin_user.id}", headers=jess).json()
+    assert owen_profile_for_jess["ratings"][0]["blind_locked"] is True
+    assert owen_profile_for_jess["ratings"][0]["rating_value"] is None
+
+    # Jess rates 7/10 -> both scores + 8.0 average reveal
+    r2 = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 7}, headers=jess).json()
+    assert r2["ratings_revealed"] is True
+    assert r2["average_rating"] == 8.0
+    assert all(not e["blind_locked"] and e["rating_value"] is not None for e in r2["ratings"])
+
+
+def test_reviews_limit_duplicates_and_skips(client: TestClient, admin_user: User):
+    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
+    movie_id = client.post("/api/movies", json={"title": "The Matrix", "release_year": 1999}, headers=owen).json()["id"]
+
+    # Too long review rejected
+    long_rv = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "x" * 141}, headers=owen)
+    assert long_rv.status_code == 422
+
+    # Valid review created
+    rv = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Timeless sci-fi classic."}, headers=owen)
+    assert rv.status_code == 201
+    rv_id = rv.json()["id"]
+
+    # Duplicate rejected
+    dup = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Second review"}, headers=owen)
+    assert dup.status_code == 409
+
+    # Another member cannot edit Owen's review
+    assert client.put(f"/api/reviews/{rv_id}", json={"review_text": "Hacked"}, headers=jess).status_code == 403
+
+    # Owen can update and delete
+    upd = client.put(f"/api/reviews/{rv_id}", json={"review_text": "Still incredible!"}, headers=owen)
+    assert upd.status_code == 200
+    assert upd.json()["review_text"] == "Still incredible!"
+    assert client.delete(f"/api/reviews/{rv_id}", headers=owen).status_code == 204
+
+    # Skip log upsert & remove
+    sk = client.post(f"/api/movies/{movie_id}/skips", json={"reason": "Seen it recently"}, headers=jess)
+    assert sk.status_code == 200
+    assert client.get(f"/api/movies/{movie_id}/skips", headers=owen).json()[0]["reason"] == "Seen it recently"
+    assert client.delete(f"/api/movies/{movie_id}/skips", headers=jess).status_code == 204
+
+
+def test_tmdb_unconfigured_fallback(client: TestClient, admin_user: User):
+    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    resp = client.get("/api/movies/tmdb/search?query=Dune", headers=owen)
+    assert resp.status_code == 200
+    assert resp.json()["configured"] is False
+    assert resp.json()["results"] == []
+
+
+def test_profile_and_settings_update(client: TestClient, admin_user: User):
+    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    prof = client.put("/api/profile", json={"display_name": "Owen J", "avatar_color": "#22c55e"}, headers=owen)
+    assert prof.status_code == 200
+    assert prof.json()["display_name"] == "Owen J"
+
+    prefs = client.put(
+        "/api/profile/settings",
+        json={"notification_new_movies": False, "notification_new_reviews": True},
+        headers=owen,
+    )
+    assert prefs.status_code == 200
+    assert prefs.json()["notification_new_movies"] is False
+    assert prefs.json()["notification_new_reviews"] is True
+
+    pw = client.put(
+        "/api/profile/password",
+        json={"current_password": "adminpass123", "new_password": "newpassword123"},
+        headers=owen,
+    )
+    assert pw.status_code == 200
+    login_headers(client, "admin@filmclub.local", "newpassword123")

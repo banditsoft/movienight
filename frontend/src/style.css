@@ -2,17 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Custom dark theme for Film Club App */
-body {
-  @apply bg-gray-950 text-white font-sans antialiased;
+@layer base {
+  html,
+  body {
+    @apply bg-navy-950 text-slate-100 font-sans antialiased;
+    min-height: 100%;
+  }
+
+  * {
+    @apply border-navy-700;
+  }
 }
 
-/* Smooth transitions for interactive elements */
-button, a {
-  @apply transition-colors duration-200 ease-in-out;
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-/* Card hover effects */
-.card {
-  @apply bg-gray-800 border border-gray-700 rounded-lg p-6 hover:border-gray-600 transition-all duration-300 cursor-pointer;
+::-webkit-scrollbar-track {
+  background: #0f1629;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #263350;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334468;
 }

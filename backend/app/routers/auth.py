@@ -1,0 +1,179 @@
+"""Authentication endpoints: login, invite-based register, me, heartbeat."""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
+
+from app.core.database import get_session
+from app.core.security import (
+    create_access_token,
+    get_current_user,
+    hash_password,
+    verify_password,
+)
+from app.models import Invite, User, UserSettings, utcnow
+from app.schemas import LoginRequest, RegisterRequest, SetupRequest, TokenResponse, UserOut
+from app.services.helpers import is_user_online, pick_avatar_color
+
+router = APIRouter(prefix="/auth", tags=["Auth"])
+
+
+def _user_out(user: User) -> UserOut:
+    return UserOut(
+        id=user.id,  # type: ignore[arg-type]
+        email=user.email,
+        display_name=user.display_name,
+        avatar_color=user.avatar_color,
+        is_active=user.is_active,
+        is_admin=user.is_admin,
+        is_online=is_user_online(user.last_seen_at),
+        last_seen_at=user.last_seen_at,
+        created_at=user.created_at,
+    )
+
+
+@router.get("/bootstrap-status")
+def bootstrap_status(session: Session = Depends(get_session)):
+    """Returns whether at least one user exists (safe public check for setup/login screens)."""
+    first_user = session.exec(select(User.id)).first()
+    return {"has_users": first_user is not None}
+
+
+@router.post("/setup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def first_run_setup(payload: SetupRequest, session: Session = Depends(get_session)):
+    """One-time initial admin creation. Permanently locked once any user exists."""
+    if session.exec(select(User.id)).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Initial setup has already been completed",
+        )
+
+    now = utcnow()
+    user = User(
+        email=payload.email.strip().lower(),
+        display_name=payload.display_name.strip(),
+        password_hash=hash_password(payload.password),
+        avatar_color=pick_avatar_color(payload.display_name),
+        is_active=True,
+        is_admin=True,
+        last_seen_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    try:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+    except IntegrityError as exc:
+        session.rollback()
+        if session.exec(select(User.id)).first() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Initial setup has already been completed",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Database error during setup: {exc.orig}",
+        )
+
+    session.add(UserSettings(user_id=user.id))  # type: ignore[arg-type]
+    session.commit()
+
+    token = create_access_token(user.id)  # type: ignore[arg-type]
+    return TokenResponse(access_token=token, user=_user_out(user))
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(payload: LoginRequest, session: Session = Depends(get_session)):
+    email = payload.email.strip().lower()
+    user = session.exec(select(User).where(User.email == email)).first()
+
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated",
+        )
+
+    user.last_seen_at = utcnow()
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    token = create_access_token(user.id)  # type: ignore[arg-type]
+    return TokenResponse(access_token=token, user=_user_out(user))
+
+
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def register_with_invite(payload: RegisterRequest, session: Session = Depends(get_session)):
+    invite = session.exec(
+        select(Invite).where(Invite.token == payload.token.strip())
+    ).first()
+    if not invite:
+        raise HTTPException(status_code=400, detail="Invalid invitation token")
+    if invite.used_at is not None:
+        raise HTTPException(status_code=400, detail="This invitation has already been used")
+    if invite.expires_at < utcnow():
+        raise HTTPException(status_code=400, detail="This invitation has expired")
+
+    email = invite.email.lower()
+    if session.exec(select(User).where(User.email == email)).first():
+        raise HTTPException(status_code=400, detail="An account with this email already exists")
+
+    now = utcnow()
+    user = User(
+        email=email,
+        display_name=payload.display_name.strip(),
+        password_hash=hash_password(payload.password),
+        avatar_color=pick_avatar_color(payload.display_name),
+        is_active=True,
+        is_admin=False,
+        last_seen_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    invite.used_at = now
+    invite.used_by_user_id = user.id
+    session.add(invite)
+    session.add(UserSettings(user_id=user.id))  # type: ignore[arg-type]
+    session.commit()
+
+    token = create_access_token(user.id)  # type: ignore[arg-type]
+    return TokenResponse(access_token=token, user=_user_out(user))
+
+
+@router.get("/me", response_model=UserOut)
+def get_me(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    current_user.last_seen_at = utcnow()
+    session.add(current_user)
+    session.commit()
+    session.refresh(current_user)
+    return _user_out(current_user)
+
+
+@router.post("/heartbeat")
+def heartbeat(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    now = utcnow()
+    current_user.last_seen_at = now
+    session.add(current_user)
+    session.commit()
+    return {"status": "ok", "last_seen_at": now.isoformat()}
+
+
+@router.post("/logout")
+def logout(current_user: User = Depends(get_current_user)):
+    """Stateless JWT logout ack (client discards token)."""
+    return {"message": "Logged out"}

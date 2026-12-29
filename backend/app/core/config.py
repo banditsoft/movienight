@@ -1,0 +1,50 @@
+"""Application configuration loaded from environment variables."""
+from functools import lru_cache
+from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Film Club App API"
+    debug: bool = False
+
+    # Database
+    database_url: str = "postgresql://filmclub:filmclub_dev_secret@db:5432/filmclub"
+
+    # Auth / JWT
+    secret_key: str = "dev-only-insecure-secret-key-change-in-production"
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
+
+    # External APIs
+    tmdb_api_key: str = ""
+
+    # CORS & links
+    cors_origins: str = "http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173"
+    app_base_url: str = "http://localhost:3001"
+
+    # Presence threshold (minutes)
+    online_window_minutes: int = 5
+
+    # Invites
+    invite_expire_days: int = 30
+
+    @property
+    def cors_origin_list(self) -> List[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def tmdb_configured(self) -> bool:
+        key = (self.tmdb_api_key or "").strip()
+        return bool(key) and key.lower() not in {"your_api_key_here", "your_tmdb_api_key_here"}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

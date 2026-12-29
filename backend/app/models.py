@@ -1,0 +1,128 @@
+"""SQLModel database models for Film Club App."""
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class User(SQLModel, table=True):
+    __tablename__ = "users"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    email: str = Field(unique=True, index=True, max_length=255)
+    display_name: str = Field(max_length=100)
+    password_hash: str = Field(max_length=255)
+    avatar_color: str = Field(default="#3b82f6", max_length=16)
+    is_active: bool = Field(default=True)
+    is_admin: bool = Field(default=False)
+    last_seen_at: Optional[datetime] = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class UserSettings(SQLModel, table=True):
+    __tablename__ = "user_settings"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", unique=True, index=True)
+    notification_new_movies: bool = Field(default=True)
+    notification_new_ratings: bool = Field(default=False)
+    notification_new_reviews: bool = Field(default=False)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Invite(SQLModel, table=True):
+    __tablename__ = "invites"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    token: str = Field(unique=True, index=True, max_length=128)
+    email: str = Field(index=True, max_length=255)
+    invited_by_user_id: int = Field(foreign_key="users.id", index=True)
+    expires_at: datetime
+    used_at: Optional[datetime] = Field(default=None)
+    used_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Movie(SQLModel, table=True):
+    __tablename__ = "movies"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(index=True, max_length=255)
+    original_title: Optional[str] = Field(default=None, max_length=255)
+    release_year: Optional[int] = Field(default=None, index=True)
+    release_date: Optional[str] = Field(default=None, max_length=10)
+    overview: Optional[str] = Field(default=None)
+    poster_url: Optional[str] = Field(default=None, max_length=500)
+    backdrop_url: Optional[str] = Field(default=None, max_length=500)
+    genres: Optional[str] = Field(default=None, max_length=500)  # JSON array of genre names
+    runtime: Optional[int] = Field(default=None)
+    tmdb_id: Optional[int] = Field(default=None, unique=True, index=True)
+    imdb_id: Optional[str] = Field(default=None, unique=True, max_length=20)
+    tmdb_rating: Optional[float] = Field(default=None)
+    added_by_user_id: int = Field(foreign_key="users.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class WatchStatus(SQLModel, table=True):
+    """Independent per-user watched status (decoupled from ratings)."""
+    __tablename__ = "watch_statuses"
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="uq_watch_user_movie"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    movie_id: int = Field(foreign_key="movies.id", index=True)
+    watched_at: datetime = Field(default_factory=utcnow)
+
+
+class Rating(SQLModel, table=True):
+    """User rating (1-10 IMDb-style) with server-side blind-rating reveal."""
+    __tablename__ = "ratings"
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="uq_rating_user_movie"),
+        CheckConstraint("rating_value >= 1 AND rating_value <= 10", name="ck_rating_range"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    movie_id: int = Field(foreign_key="movies.id", index=True)
+    rating_value: int = Field(ge=1, le=10)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Review(SQLModel, table=True):
+    """Short user review (max 140 characters, one per user per movie)."""
+    __tablename__ = "reviews"
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="uq_review_user_movie"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    movie_id: int = Field(foreign_key="movies.id", index=True)
+    review_text: str = Field(max_length=140)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class SkipLog(SQLModel, table=True):
+    """Tracks when a member skips a movie, with an optional short reason."""
+    __tablename__ = "skip_logs"
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="uq_skip_user_movie"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    movie_id: int = Field(foreign_key="movies.id", index=True)
+    reason: Optional[str] = Field(default=None, max_length=140)
+    skipped_at: datetime = Field(default_factory=utcnow)

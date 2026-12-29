@@ -8,124 +8,58 @@
 
 **Primary design concept:** `docs/design/concept.png`
 
-Use this image as the primary visual reference when implementing
-or modifying the frontend.
-
 Design direction:
 - Dark navy/charcoal colour scheme.
-- Blue primary action buttons.
+- Blue primary action buttons (`+ Add Movie`, active nav & filter pills, pagination).
 - Green watched status indicators.
-- Rounded cards with subtle borders.
-- Movie posters alongside movie titles.
-- Member avatars showing who has watched each movie.
-- Clean, responsive dashboard layout.
+- Rounded table surface with subtle borders.
+- Movie poster thumbnails alongside movie titles and release years.
+- Member avatars for `Added By`, `Watched By` (with `+N` overflow), and sidebar `Users Online`.
 
-Functional design principles:
-- Members share a common movie list.
-- Members can independently mark movies as watched.
-- Display which members have watched each movie.
-- One member's watched status must not affect another member.
-- Movies remain visible regardless of watched status.
+### Status: Stages 1–5 Rebuilt & Ready for Manual E2E Testing
 
-Treat the image as a visual guide, not a pixel-perfect specification.
+- All previously running Docker containers (`filmclub_frontend`, `filmclub_backend`, `filmclub_db`, `film-club-test-app`) have been stopped so ports `8000` and `3001` are free.
+- `REQUIREMENTS.md` updated to **v2.4** (1–10 ratings, TMDB API, decoupled `watch_statuses`, server-side blind ratings, first-run `/setup` admin screen, port `3001`, actual `/api/*` endpoints, deferred Groups/Events/Stage 6–7 scope).
+- Automated checks passing: Docker images build cleanly, backend `pytest` passing, frontend `vue-tsc --noEmit` 0 errors, Alembic migration upgrade/downgrade/upgrade passing.
 
-## Status: Manual E2E Testing (Stages 1–4) - PAUSED
-
-### Implementation Summary
-- **Stage 1**: Docker Compose setup, database models (User, Movie, Rating, Review), git repository initialized ✓
-- **Stage 2**: Authentication endpoints (register, login, refresh) implemented ✓
-- **Stage 3**: Movie management routes integrated with TMDB API ✓
-- **Stage 4**: Review endpoints fully implemented:
-  - GET `/api/reviews/{movie_id}` (line 558)
-  - POST `/api/reviews` (line 577) with character limit and duplicate prevention
-  - PUT `/api/reviews/{review_id}` (line 615) for updates
-  - DELETE `/api/reviews/{review_id}` (line 642) with movie validation
-- **Models**: User, UserSettings, Invite, Movie, Rating, Review, SkipLog, UserSkip in `backend/db/models.py` ✓
-
-### Files Modified This Stage
-- `backend/main.py`: Added review CRUD endpoints
-- `backend/db/models.py`: Added Review model
-
-### Manual Testing Phase (Stages 1–4)
-
-**Current Focus:** End-to-end manual testing before proceeding to Stage 5 (frontend integration).
-
-#### Testing Checklist - Stages 1–4
-
-**Stage 1: Docker Compose & Database Models**
-- [ ] Stack starts cleanly with `docker compose up -d`
-- [ ] All containers become healthy (check ports 80, 5432, 6379)
-- [ ] Database models verified: users, user_settings, invites, movies, ratings, reviews, skip_logs, user_skips tables exist
-
-**Stage 2: Authentication Endpoints**
-- [ ] POST `/auth/register` - creates new user account
-- [ ] POST `/auth/login` - returns valid JWT token
-- [ ] Token refresh flow works when JWT expires
-- [ ] Invalid credentials return proper error responses
-
-**Stage 3: Movie Management & TMDB API Integration**
-- [ ] GET `/api/movies` - lists movies successfully
-- [ ] Search functionality works with movie query parameters
-- [ ] Individual movie details endpoint returns expected data
-- [ ] TMDB API calls are properly cached/validated
-
-**Stage 4: Review System (Critical Focus)**
-- [ ] POST `/api/reviews` - creates new review with valid input
-- [ ] Character limit enforcement (~140 chars for content)
-- [ ] Duplicate prevention: second POST with same movie_id + user_id fails gracefully
-- [ ] GET `/api/reviews/{movie_id}` returns all reviews for a movie
-- [ ] PUT `/api/reviews/{review_id}` updates existing review
-- [ ] DELETE `/api/reviews/{review_id}` removes review (validates movie ownership)
-- [ ] Watched status tracking works via User_Movies relationship
-- [ ] Rating system (1-5 stars) integrates with reviews
-
-#### Stack Start Commands
+#### Manual E2E Testing Checklist (Start Stack First)
 ```bash
-cd /home/owen/git/film-club-app
 docker compose up -d --build
 ```
+Then open **http://localhost:3001** (API docs: **http://localhost:8000/api/docs**):
+- [ ] Complete first-run **Setup** screen to create the admin account (confirm `/setup` redirects to `/movies` and cannot be revisited afterwards)
+- [ ] Add movies manually (and via TMDB search if `TMDB_API_KEY` is configured in `.env`)
+- [ ] Toggle `Watched` / `Not Watched` directly in the Shared Movie List table & verify filter pills (`All`, `Watched`, `Unwatched`) and counts update
+- [ ] Open **Members**, generate an invite link, and register a second member in an incognito window
+- [ ] Confirm independent watch status (Member A's watched status does not mark Member B watched)
+- [ ] Test **1–10 blind ratings** (Member B cannot see Member A's score until Member B rates)
+- [ ] Post, edit, and delete a 140-character review; log and remove a movie skip
+- [ ] Update profile name, avatar color, password, and notification preferences in **Settings**
 
-**Health Check:**
+#### Implemented & Rebuilt
+- **Foundation & Repo Hygiene:**
+  - Updated `.gitignore` to ignore `data/` and runtime DB artifacts.
+  - Updated `docker-compose.yml` to use named volume `filmclub_db_data`, Postgres 16 healthcheck, backend port `8000`, frontend port `3001`.
+  - Removed obsolete stub (`backend/main.py`, `backend/app/routes/`, `backend/db/`, `backend/tmdb/`, `backend/services/`), legacy LOTR strings, and broken frontend wireframes.
+- **Backend (`backend/app/`):**
+  - Unified FastAPI entrypoint (`app/main.py`) mounted under `/api` matching `frontend/nginx.conf`.
+  - Clean SQLModel schema (`users`, `user_settings`, `invites`, `movies`, `watch_statuses`, `ratings`, `reviews`, `skip_logs`) + valid Alembic `001_initial_schema`.
+  - Real `bcrypt` password hashing + HS256 JWT auth + `get_current_user` / `require_admin` dependencies + heartbeat presence.
+  - Async `httpx` TMDB search & import with graceful manual-entry fallback when `TMDB_API_KEY` is unconfigured.
+  - Independent per-user `watch_statuses` (decoupled from ratings).
+  - 1–10 blind ratings enforced server-side on both movie and member profile endpoints.
+  - 140-character reviews (unique per user/movie, edit/delete) and skip logs.
+  - Removed `init_admin.py` CLI script in favor of first-run `/setup` web screen (`POST /api/auth/setup`, locked once any user exists) and added `pytest` API test suite (`backend/tests/test_api.py`).
+- **Frontend (`frontend/src/`):**
+  - Rebuilt to match `docs/design/concept.png`: dark navy 2-column `MainLayout` (`Movies`, `Members`, `Settings`, `Users Online`), compact Shared Movie List table with `AddMovieModal`, segmented filter pills with live counts, clickable `Watched`/`Not Watched` toggles, and pagination.
+  - Dedicated `LoginView`, `RegisterView` (invite token), `MovieDetailView` (1–10 blind ratings, 140-char reviews, skips), `MembersView` (with admin invite manager), `UserProfileView`, and `SettingsView`.
+
+#### Manual Git Cleanup Note
+If `data/db/` is still tracked in your git index from the previous commit, untrack it without deleting local files before committing:
 ```bash
-# Backend API (Port 8000) - Swagger docs verify backend is serving
-curl http://localhost:8000/docs
-
-# Frontend SPA (Port 3000) - Vue app served here
-curl http://localhost:3000
-
-# Database verification (PostgreSQL)
-docker compose exec postgres psql -U user -d filmclub -c '\dt'
-
-# Cache verification (Redis)
-docker compose exec redis redis-cli ping
-
-# Database (PostgreSQL, Port 5432)
-docker compose exec postgres psql -U filmclub -c '\dt'
-
-# Cache (Redis, Port 6379)
-docker compose exec redis redis-cli ping
+git rm -r --cached data/db
 ```
 
-#### Bug Tracking Template
-Report any issues in this format:
-```
-[Stage X] Component/Feature | Observed Behavior | Expected Behavior | Steps to Reproduce
-```
-
-#### Bug Fixes (2026-12-29)
-
-All Docker build errors resolved:
-
-**Frontend Build Issues:**
-1. `npm ci` → `npm install`: Generated missing package-lock.json
-2. Removed invalid `@types/vue` dependency (deprecated/removed package)
-3. Removed server.proxy from vite.config.ts (undefined env var causing errors)
-4. Fixed duplicate `build:` line in vite.config.ts
-5. Reordered Dockerfile COPY commands: config files before npm install
-6. Fixed index.html entry point: `/src/main.js` → `/src/main.ts`
-7. Converted store methods to arrow functions (ES method decl doesn't work with Vue defineStore)
-
-#### Next Steps After Testing
-- Review collected bugs/issues
-- Fix any critical blockers
-- Resume Stage 5 implementation when ready
+#### Next Steps (Stages 6–7)
+- Stage 6: In-app / email notifications delivery
+- Stage 7: PWA icons/service worker, automated frontend tests, production TLS & backup docs, optional spinning wheel picker

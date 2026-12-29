@@ -1,0 +1,104 @@
+"""Admin invitation management endpoints."""
+from datetime import timedelta
+import secrets
+from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlmodel import Session, select
+
+from app.core.config import get_settings
+from app.core.database import get_session
+from app.core.security import require_admin
+from app.models import Invite, User, utcnow
+from app.schemas import InviteCreate, InviteOut, InviteValidationOut
+from app.services.helpers import user_to_brief
+
+router = APIRouter(prefix="/invites", tags=["Invites"])
+
+
+def _invite_out(invite: Invite, inviter: User) -> InviteOut:
+    settings = get_settings()
+    now = utcnow()
+    base = settings.app_base_url.rstrip("/")
+    return InviteOut(
+        id=invite.id,  # type: ignore[arg-type]
+        token=invite.token,
+        email=invite.email,
+        invite_url=f"{base}/register?token={invite.token}",
+        invited_by=user_to_brief(inviter),
+        expires_at=invite.expires_at,
+        used_at=invite.used_at,
+        is_expired=invite.used_at is None and invite.expires_at < now,
+        is_used=invite.used_at is not None,
+        created_at=invite.created_at,
+    )
+
+
+@router.get("/validate/{token}", response_model=InviteValidationOut)
+def validate_invite(token: str, session: Session = Depends(get_session)):
+    invite = session.exec(select(Invite).where(Invite.token == token.strip())).first()
+    if not invite:
+        return InviteValidationOut(valid=False, message="Invitation link not found.")
+    if invite.used_at is not None:
+        return InviteValidationOut(valid=False, message="This invitation has already been used.")
+    if invite.expires_at < utcnow():
+        return InviteValidationOut(valid=False, message="This invitation has expired.")
+    return InviteValidationOut(valid=True, email=invite.email, expires_at=invite.expires_at)
+
+
+@router.get("", response_model=List[InviteOut])
+def list_invites(
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    invites = session.exec(select(Invite).order_by(Invite.created_at.desc())).all()
+    if not invites:
+        return []
+    inviter_ids = {inv.invited_by_user_id for inv in invites}
+    users = session.exec(select(User).where(User.id.in_(inviter_ids))).all()  # type: ignore[attr-defined]
+    user_map = {u.id: u for u in users}
+    return [_invite_out(inv, user_map[inv.invited_by_user_id]) for inv in invites if inv.invited_by_user_id in user_map]
+
+
+@router.post("", response_model=InviteOut, status_code=status.HTTP_201_CREATED)
+def create_invite(
+    payload: InviteCreate,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    email = payload.email.strip().lower()
+    if session.exec(select(User).where(User.email == email)).first():
+        raise HTTPException(status_code=400, detail="A member with this email already exists")
+
+    now = utcnow()
+    existing = session.exec(
+        select(Invite).where(Invite.email == email, Invite.used_at.is_(None))  # type: ignore[union-attr]
+    ).first()
+    if existing and existing.expires_at > now:
+        raise HTTPException(status_code=400, detail="An active invite already exists for this email")
+
+    settings = get_settings()
+    invite = Invite(
+        token=secrets.token_urlsafe(32),
+        email=email,
+        invited_by_user_id=admin.id,  # type: ignore[arg-type]
+        expires_at=now + timedelta(days=settings.invite_expire_days),
+        created_at=now,
+    )
+    session.add(invite)
+    session.commit()
+    session.refresh(invite)
+    return _invite_out(invite, admin)
+
+
+@router.delete("/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_invite(
+    invite_id: int,
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    invite = session.get(Invite, invite_id)
+    if not invite:
+        raise HTTPException(status_code=404, detail="Invite not found")
+    session.delete(invite)
+    session.commit()

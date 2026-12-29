@@ -1,58 +1,192 @@
-/**
- * Core type definitions for Film Club App
- */
-
-import { Definition } from 'pinia'
-
-export interface User {
+export interface UserBrief {
   id: number
-  email: string
-  username: string
   display_name: string
-  is_active: boolean
+  avatar_color: string
   is_admin: boolean
-  created_at: string
-  updated_at: string
+  is_online: boolean
 }
 
-export interface Movie {
+export interface User extends UserBrief {
+  email: string
+  is_active: boolean
+  last_seen_at: string | null
+  created_at: string
+}
+
+export interface AuthResponse {
+  access_token: string
+  token_type: string
+  user: User
+}
+
+export interface Invite {
+  id: number
+  token: string
+  email: string
+  invite_url: string
+  invited_by: UserBrief
+  expires_at: string
+  used_at: string | null
+  is_expired: boolean
+  is_used: boolean
+  created_at: string
+}
+
+export interface InviteValidation {
+  valid: boolean
+  email: string | null
+  expires_at: string | null
+  message: string | null
+}
+
+export interface MovieSummary {
   id: number
   title: string
-  tmdb_id?: number
-  original_title?: string
-  overview?: string
-  poster_path?: string
-  backdrop_path?: string
-  release_date?: string
-  vote_average?: number
-  runtime?: number
-  genre_ids?: string[]
-  imdb_id?: string
-  added_by_user_id: number
-  is_active: boolean
+  release_year: number | null
+  release_date: string | null
+  poster_url: string | null
+  genres: string[]
+  runtime: number | null
+  tmdb_id: number | null
+  imdb_id: string | null
+  tmdb_rating: number | null
+  added_by: UserBrief
+  watched_by: UserBrief[]
+  my_watched: boolean
+  my_rating: number | null
+  my_skipped: boolean
+  rating_count: number
+  review_count: number
+  skip_count: number
+  average_rating: number | null
+  created_at: string
+}
+
+export interface MovieDetail extends MovieSummary {
+  original_title: string | null
+  overview: string | null
+  backdrop_url: string | null
+  my_review: string | null
+  my_skip_reason: string | null
+  ratings_revealed: boolean
+}
+
+export interface MovieCounts {
+  all: number
+  watched: number
+  unwatched: number
+}
+
+export interface MovieListResponse {
+  items: MovieSummary[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  counts: MovieCounts
+}
+
+export interface WatchToggleResponse {
+  movie_id: number
+  watched: boolean
+  watched_at: string | null
+  watched_by: UserBrief[]
+}
+
+export interface TMDBSearchResult {
+  tmdb_id: number
+  title: string
+  original_title: string | null
+  release_year: number | null
+  release_date: string | null
+  overview: string | null
+  poster_url: string | null
+  tmdb_rating: number | null
+  already_added: boolean
+  existing_movie_id: number | null
+}
+
+export interface TMDBSearchResponse {
+  configured: boolean
+  results: TMDBSearchResult[]
+  message: string | null
+}
+
+export interface MovieCreatePayload {
+  title: string
+  release_year?: number | null
+  overview?: string | null
+  poster_url?: string | null
+  genres?: string[]
+  runtime?: number | null
+}
+
+export interface RatingEntry {
+  user: UserBrief
+  rating_value: number | null
+  is_me: boolean
+  blind_locked: boolean
+  updated_at: string
+}
+
+export interface MovieRatingsResponse {
+  movie_id: number
+  viewer_has_rated: boolean
+  viewer_rating: number | null
+  ratings_revealed: boolean
+  rating_count: number
+  average_rating: number | null
+  ratings: RatingEntry[]
+}
+
+export interface ReviewItem {
+  id: number
+  movie_id: number
+  user: UserBrief
+  review_text: string
+  is_me: boolean
   created_at: string
   updated_at: string
 }
 
-export interface Rating {
+export interface SkipItem {
   id: number
-  user_id: number
   movie_id: number
-  rating_value: number
-  reviewed_at: string
+  user: UserBrief
+  reason: string | null
+  is_me: boolean
+  skipped_at: string
 }
 
-export interface Review {
-  id: number
-  user_id: number
-  movie_id: number
-  review_text: string
+export interface Member extends UserBrief {
+  email: string | null
+  is_active: boolean
+  last_seen_at: string | null
   created_at: string
+  movies_added: number
+  movies_watched: number
+  ratings_count: number
+  reviews_count: number
+  skips_count: number
 }
 
-export interface SkipLog {
+export interface ActivityMovieRef {
   id: number
-  user_id: number
-  movie_id: number
-  created_at: string
+  title: string
+  release_year: number | null
+  poster_url: string | null
+}
+
+export interface MemberProfile {
+  member: Member
+  watched: { movie: ActivityMovieRef; watched_at: string }[]
+  ratings: { movie: ActivityMovieRef; rating_value: number | null; blind_locked: boolean; updated_at: string }[]
+  reviews: { id: number; movie: ActivityMovieRef; review_text: string; updated_at: string }[]
+  skips: { id: number; movie: ActivityMovieRef; reason: string | null; skipped_at: string }[]
+}
+
+export interface UserSettings {
+  notification_new_movies: boolean
+  notification_new_ratings: boolean
+  notification_new_reviews: boolean
 }

@@ -1,0 +1,66 @@
+"""Pytest fixtures using an isolated SQLite database per test."""
+import os
+import tempfile
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import SQLModel, Session, create_engine
+
+# Set safe test defaults before importing app modules
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only")
+os.environ.setdefault("TMDB_API_KEY", "")
+
+from app.core.database import get_session
+from app.core.security import hash_password
+from app.main import app
+from app.models import User, UserSettings
+
+
+@pytest.fixture()
+def session() -> Generator[Session, None, None]:
+    fd, path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as s:
+        yield s
+    engine.dispose()
+    if os.path.exists(path):
+        os.unlink(path)
+
+
+@pytest.fixture()
+def client(session: Session) -> Generator[TestClient, None, None]:
+    def _override():
+        yield session
+
+    app.dependency_overrides[get_session] = _override
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def admin_user(session: Session) -> User:
+    user = User(
+        email="admin@filmclub.local",
+        display_name="Owen",
+        password_hash=hash_password("adminpass123"),
+        avatar_color="#7c3aed",
+        is_active=True,
+        is_admin=True,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    session.add(UserSettings(user_id=user.id))  # type: ignore[arg-type]
+    session.commit()
+    return user
+
+
+def login_headers(client: TestClient, email: str, password: str) -> dict:
+    resp = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}

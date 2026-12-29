@@ -1,219 +1,59 @@
-# Film Club App 🎬
+# Film Club App
 
-A self-hosted private movie club web application for organizing movie nights and tracking what you've watched. Rate films, submit short reviews, and discover new movies with friends!
-
-## Features
-
-- **Invite-only membership**: Admin creates invites that convert to user accounts
-- **Shared movie lists**: Import from TMDB with automatic metadata fetching
-- **Rating system**: Rate 1-5 stars for movies
-- **Watch status tracking**: Members track watched status independently
-- **Short reviews**: Submit up to 140-character reviews for movies
-- **Spin the wheel**: Random movie picker for movie nights (Stage 5 feature)
-- **Notifications**: Configurable alerts for new movies, ratings, and reviews
-- **Responsive design**: Works on desktop and mobile devices
-- **PWA support**: Install to home screen for offline functionality
-- **Group management**: Private/public club groups with member management
-- **Event RSVP**: Join movie nights with confirmation tracking
-- **Admin panel**: User management, system analytics, moderation tools
+A self-hosted private movie club web application for tracking a shared movie list, independent watched status, 1–10 blind ratings, short reviews (140 chars), and skip logs.
 
 ## Tech Stack
 
-- **Backend**: FastAPI (Python) + Alembic for migrations
-- **Frontend**: Vue 3 + TypeScript + Tailwind CSS
-- **Database**: PostgreSQL
-- **Deployment**: Docker Compose with Nginx reverse proxy
+- **Backend:** FastAPI, SQLModel, SQLAlchemy, Alembic, PostgreSQL, `httpx` (TMDB v3), `bcrypt`, JWT (`python-jose`)
+- **Frontend:** Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS, Axios, Lucide Icons
+- **Deployment:** Docker Compose (`postgres:16-alpine`, FastAPI, Nginx)
 
-## Quick Start
+## Quick Start (Docker)
 
-### Development Setup
-
-1. **Clone the repository:**
+1. **Configure environment (optional for local dev):**
    ```bash
-   git clone <repository-url>
-   cd film-club-app
+   cp .env.example .env
+   # Optionally set TMDB_API_KEY, SECRET_KEY, and POSTGRES_PASSWORD
    ```
 
-2. **Start services:**
+2. **Build and start the stack:**
    ```bash
-   docker-compose up -d
+   docker compose up -d --build
    ```
+   - **Frontend:** http://localhost:3001
+   - **Backend API & Docs:** http://localhost:8000/api/docs
+   - **Health check:** http://localhost:8000/api/health
 
-3. **Access the application:**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:8000
-   - Admin panel: http://localhost:3000/admin (once initialized)
+3. **Create the initial admin account (first-run setup):**
+   Open **http://localhost:3001** in your browser. When no accounts exist yet, the app automatically redirects to the **First-Run Setup** page to create the admin account and signs you straight in. The setup page permanently locks as soon as the first user is created.
 
-4. **Create admin user:**
-   Visit http://localhost:3000 and register with a special username like "admin" to get admin privileges, or use the provided script at `/admin_init.py` in the backend.
+4. **Invite club members:**
+   Open **Members** and generate single-use invite links for friends.
 
-### Production Deployment
+## Core Features (Stages 1–5)
 
-#### Using Docker Compose
+- **Invite-only authentication:** bcrypt password hashing, JWT bearer auth, admin invite creation/validation/revocation
+- **Shared Movie List:** Search TMDB (or add manually if `TMDB_API_KEY` is unset), search & filter (`All` / `Watched` / `Unwatched`), pagination, `Added By` and `Watched By` avatar indicators
+- **Independent watched status:** Toggling `Watched` / `Not Watched` only updates your status — decoupled from ratings
+- **1–10 Blind ratings:** Server-side enforcement hides other members' scores and the average until you submit your own rating
+- **140-character reviews:** One per member per movie, with create/edit/delete
+- **Skip logs:** Record skipped movies with optional short reason
+- **Live presence:** Sidebar **Users Online** count powered by authenticated heartbeats
+- **Member profiles & settings:** Activity stats, avatar color, display name, password change, notification preference toggles
 
-1. **Build and start all services:**
-   ```bash
-   docker-compose up -d --build
-   ```
-
-2. **Configure environment variables** (optional):
-   Edit `.env` file to customize:
-   - `DATABASE_URL`: PostgreSQL connection string
-   - `TMDB_API_KEY`: Your TMDB API key for metadata fetching
-   - `SECRET_KEY`: For JWT/session security
-
-3. **Set up Nginx reverse proxy:**
-   Configure your Nginx to proxy:
-   - Frontend traffic (port 80) → frontend service (port 3000)
-   - API traffic (port 8000) → backend service (port 8000)
-
-#### Alternative: Standalone Deployment
-
-If you don't want to use Docker, you can run the services individually:
-
-1. **Backend:**
-   ```bash
-   cd backend
-   pip install -r requirements.txt
-   source venv/bin/activate
-   fastapi run main.py --reload --port 8000
-   ```
-
-2. **Frontend:**
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-3. **Database:**
-   Use PostgreSQL locally or remote host, then update `backend/db/config.py`
-
-## Usage Guide
-
-### Admin Tasks
-
-1. **Invite new members:**
-   - Navigate to admin panel
-   - Generate invite tokens with email
-   - Send invites to potential members
-   - Convert invite to user account when they respond
-
-2. **Manage members:**
-   - View all registered members
-   - Remove inactive users or ban users
-   - Reset passwords if needed
-
-3. **Add movies:**
-   - Search TMDB for movies
-   - Auto-import metadata and artwork
-   - Edit titles, descriptions, or delete as needed
-
-### Member Tasks
-
-1. **Browse movies:**
-   - View all movies in the collection
-   - Filter by release date, title, genre
-   - See who has watched/rated each movie
-
-2. **Rate a movie:**
-   - Submit your 1-5 star rating
-   - Leave a short review (max 140 chars)
-   - Your rating appears in group view after submission
-
-3. **Mark as watched:**
-   - Toggle watch status
-   - Your status is independent from others
-
-4. **Spin the wheel:**
-   - Use random movie picker for movie nights
-   - Select movies to exclude from rotation
-   - See who skipped each movie
-
-## API Documentation
-
-Visit http://localhost:8000/docs for interactive Swagger UI with all endpoints documented.
-
-### Key Endpoints
-
-- `GET /movies` - List all movies
-- `POST /movies` - Add a new movie
-- `PUT /movies/{id}` - Update a movie
-- `DELETE /movies/{id}` - Delete a movie
-- `POST /movies/{id}/ratings` - Submit rating
-- `POST /events` - Create movie night event
-- `POST /events/{id}/rsvp` - Join an event (RSVP)
-- `GET /api/groups` - List groups
-- `POST /auth/register` - User registration
-- `POST /auth/login` - User login
-
-## Configuration
-
-### Environment Variables
-
-Create a `.env` file in the root directory:
+## Running Tests
 
 ```bash
-# Database
-DATABASE_URL=postgresql://user:password@localhost:5432/filmclub
-
-# TMDB API Key (optional, for auto-fetching metadata)
-TMDB_API_KEY=your_api_key_here
-
-# Application
-SECRET_KEY=your_secret_key_here
-DEBUG=True
-
-# Admin
-ADMIN_EMAIL=admin@filmclub.app
+docker compose exec backend pytest
 ```
 
-### Docker Environment
-
-The `docker-compose.yml` expects a `.env` file in the project root. Copy the example:
-
+Frontend typecheck & build check:
 ```bash
-cp .env.example .env
+cd frontend && npm run typecheck && npm run build
 ```
 
-Then edit with your values.
+## Notes
 
-## Troubleshooting
-
-### Database connection errors
-
-Check that PostgreSQL is running and accessible:
-```bash
-docker-compose ps
-docker logs filmclub_db
-```
-
-### CORS errors
-
-Ensure frontend is configured to point to backend URL. Update `frontend/.env`:
-```
-VITE_API_URL=http://localhost:8000
-```
-
-### Nginx proxy issues
-
-Check Nginx configuration and logs:
-```bash
-sudo nginx -t
-sudo docker-compose logs -f filmclub_nginx
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
-
-## License
-
-MIT License - See LICENSE file for details
-
-## Credits
-
-Built with ❤️ for movie lovers everywhere!
+- Port `3001` is mapped for the frontend because port `3000` is reserved on the host.
+- Database data is stored in the Docker named volume `filmclub_db_data` (not inside the repo).
+- `REQUIREMENTS.md` remains frozen as the project specification; Stage 6–7 items (notifications delivery, Groups/Events/RSVP, PWA service worker, spinning wheel) are deferred.

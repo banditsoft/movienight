@@ -1,313 +1,563 @@
 <template>
   <div class="space-y-6">
-    <!-- Back button -->
-    <button @click="$router.back()" class="text-sm text-gray-400 hover:text-white transition-colors mb-2">
-      ← Back to Movies
-    </button>
+    <!-- Top Back Navigation -->
+    <div class="flex items-center justify-between">
+      <router-link
+        to="/movies"
+        class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors"
+      >
+        <ArrowLeft class="h-4 w-4" />
+        Back to Shared Movie List
+      </router-link>
 
-    <!-- Movie Header -->
-    <div class="bg-gray-800 rounded-lg p-6">
-      <div v-if="movie" class="space-y-4">
-        <!-- Poster -->
-        <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-700 relative">
-          <img 
-            v-if="movie.poster_path"
-            :src="movie.poster_path" 
-            :alt="movie.title"
-            class="w-full h-full object-cover hover:opacity-90 transition-opacity cursor-pointer"
-            @click="openOnIMDB()"
-          />
-          <div v-else class="w-full h-full flex items-center justify-center text-gray-500">
-            No poster available
+      <button
+        v-if="movie && canDeleteMovie"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-rose-300 border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20"
+        @click="handleDeleteMovie"
+      >
+        <Trash2 class="h-3.5 w-3.5" />
+        Delete Movie
+      </button>
+    </div>
+
+    <div v-if="loading" class="py-20 flex justify-center">
+      <div class="h-8 w-8 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
+    </div>
+
+    <div v-else-if="error" class="rounded-2xl bg-navy-850 border border-navy-700 p-10 text-center">
+      <p class="text-rose-300 mb-4">{{ error }}</p>
+      <router-link to="/movies" class="text-sm text-brand-500 hover:underline">Return to movies</router-link>
+    </div>
+
+    <template v-else-if="movie">
+      <!-- Hero Movie Info Card -->
+      <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 shadow-xl">
+        <div class="flex flex-col md:flex-row gap-6">
+          <div class="w-40 sm:w-48 shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-navy-800 border border-navy-700 flex items-center justify-center mx-auto md:mx-0">
+            <img
+              v-if="movie.poster_url"
+              :src="movie.poster_url"
+              :alt="movie.title"
+              class="h-full w-full object-cover"
+            />
+            <Film v-else class="h-10 w-10 text-slate-600" />
           </div>
-          
-          <!-- Hover overlay -->
-          <div class="absolute inset-0 bg-black/80 opacity-0 hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
-            <button @click.stop="openOnIMDB()" class="text-white text-sm hover:text-green-400">
-              View on IMDb
+
+          <div class="flex-1 space-y-4 min-w-0">
+            <div>
+              <h1 class="text-3xl font-bold text-white leading-tight">
+                {{ movie.title }}
+                <span v-if="movie.release_year" class="text-slate-400 font-normal">({{ movie.release_year }})</span>
+              </h1>
+              <div class="flex flex-wrap items-center gap-3 mt-2 text-sm text-slate-300">
+                <span v-if="movie.runtime">{{ formatRuntime(movie.runtime) }}</span>
+                <span v-if="movie.tmdb_rating" class="text-amber-400 font-medium">
+                  TMDB ★ {{ movie.tmdb_rating }}/10
+                </span>
+                <a
+                  v-if="movie.imdb_id"
+                  :href="`https://www.imdb.com/title/${movie.imdb_id}/`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-brand-500 hover:underline inline-flex items-center gap-1"
+                >
+                  IMDb
+                  <ExternalLink class="h-3.5 w-3.5" />
+                </a>
+              </div>
+              <div v-if="movie.genres.length > 0" class="flex flex-wrap gap-1.5 mt-3">
+                <span
+                  v-for="genre in movie.genres"
+                  :key="genre"
+                  class="px-2.5 py-0.5 rounded-full bg-navy-800 border border-navy-700 text-xs text-slate-300"
+                >
+                  {{ genre }}
+                </span>
+              </div>
+            </div>
+
+            <p v-if="movie.overview" class="text-sm text-slate-300 leading-relaxed">
+              {{ movie.overview }}
+            </p>
+
+            <!-- Added By & Watched By -->
+            <div class="flex flex-wrap items-center gap-6 pt-2 text-sm">
+              <div class="flex items-center gap-2">
+                <span class="text-slate-400">Added by</span>
+                <UserAvatar :name="movie.added_by.display_name" :color="movie.added_by.avatar_color" size="xs" />
+                <span class="text-slate-100 font-medium">{{ movie.added_by.display_name }}</span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <span class="text-slate-400">Watched by</span>
+                <AvatarGroup :users="movie.watched_by" :max="4" />
+              </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
+                :class="movie.my_watched
+                  ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30'
+                  : 'bg-brand-500 hover:bg-brand-600 text-white'"
+                @click="handleToggleWatch"
+              >
+                <Check v-if="movie.my_watched" class="h-4 w-4 stroke-[2.5]" />
+                <Circle v-else class="h-4 w-4" />
+                {{ movie.my_watched ? 'Watched' : 'Mark as Watched' }}
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium border transition-colors"
+                :class="movie.my_skipped
+                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25'
+                  : 'bg-navy-800 border-navy-700 text-slate-300 hover:text-white hover:bg-navy-750'"
+                @click="showSkipForm = !showSkipForm"
+              >
+                <SkipForward class="h-4 w-4" />
+                {{ movie.my_skipped ? 'Skipped' : 'Skip Movie' }}
+              </button>
+            </div>
+
+            <!-- Skip reason form -->
+            <form
+              v-if="showSkipForm"
+              class="rounded-xl bg-navy-900 border border-navy-700 p-4 space-y-3 max-w-lg"
+              @submit.prevent="saveSkip"
+            >
+              <label class="block text-xs font-medium text-slate-300">
+                Optional skip reason (max 140 chars)
+              </label>
+              <input
+                v-model="skipReason"
+                maxlength="140"
+                type="text"
+                placeholder="Not in the mood for horror tonight..."
+                class="w-full rounded-lg bg-navy-850 border border-navy-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+              <div class="flex items-center justify-between">
+                <button
+                  v-if="movie.my_skipped"
+                  type="button"
+                  class="text-xs text-rose-300 hover:underline"
+                  @click="removeSkip"
+                >
+                  Remove skip
+                </button>
+                <span v-else />
+                <div class="flex gap-2">
+                  <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white"
+                    @click="showSkipForm = false"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
+                  >
+                    Save Skip
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ratings & Blind Reveal Section (1-10 IMDb style) -->
+      <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-white">Club Ratings (1–10)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Blind ratings enabled: submit your score to reveal everyone else's ratings.
+            </p>
+          </div>
+
+          <div v-if="ratingsData?.ratings_revealed && ratingsData.average_rating !== null" class="flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2">
+            <Star class="h-5 w-5 text-amber-400 fill-amber-400" />
+            <span class="text-xl font-bold text-white">{{ ratingsData.average_rating }}</span>
+            <span class="text-xs text-slate-400">/ 10 avg ({{ ratingsData.rating_count }})</span>
+          </div>
+          <div v-else-if="ratingsData && ratingsData.rating_count > 0" class="inline-flex items-center gap-1.5 rounded-xl bg-navy-800 border border-navy-700 px-3.5 py-2 text-xs text-slate-300">
+            <EyeOff class="h-4 w-4 text-slate-400" />
+            {{ ratingsData.rating_count }} member rating{{ ratingsData.rating_count === 1 ? '' : 's' }} hidden until you rate
+          </div>
+        </div>
+
+        <!-- 1-10 Rating Picker -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="score in 10"
+              :key="score"
+              type="button"
+              class="h-10 w-10 rounded-xl text-sm font-bold border transition-all"
+              :class="ratingsData?.viewer_rating === score
+                ? 'bg-amber-400 border-amber-300 text-navy-950 shadow-md shadow-amber-500/20'
+                : 'bg-navy-900 border-navy-700 text-slate-200 hover:border-brand-500 hover:text-white'"
+              @click="submitRating(score)"
+            >
+              {{ score }}
+            </button>
+          </div>
+          <div v-if="ratingsData?.viewer_has_rated" class="flex items-center gap-3 text-xs text-slate-400">
+            <span>Your rating: <strong class="text-amber-400">{{ ratingsData.viewer_rating }}/10</strong></span>
+            <button type="button" class="text-rose-300 hover:underline" @click="removeRating">
+              Clear rating
             </button>
           </div>
         </div>
 
-        <!-- Info -->
-        <div class="space-y-3">
-          <h1 class="text-2xl font-bold text-white">{{ movie?.title }}</h1>
-          <div v-if="movie?.tmdb_id" class="flex gap-4 text-sm text-gray-400">
-            <span class="bg-gray-700 px-2 py-1 rounded">#{{ movie.tmdb_id }}</span>
-          </div>
-          
-          <!-- Watched status -->
-          <div v-if="hasRating" class="flex items-center gap-2 text-green-400 bg-green-900/30 px-3 py-2 rounded">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-            </svg>
-            Watched by you on {{ formatDate(watched_at) }}
-          </div>
-
-          <!-- Rating -->
-          <div v-if="hasRating" class="flex items-center gap-2 text-blue-400 bg-blue-900/30 px-3 py-2 rounded">
-            Your rating: 
-            <span :class="getRatingColor(rating_value)">{{ rating_value }} ★</span>
-          </div>
-
-          <!-- Rating form -->
-          <div v-if="canRate" class="flex items-center gap-4 mt-2 pt-4 border-t border-gray-700">
-            <label class="text-sm text-gray-300">Rate this movie:</label>
-            <select 
-              v-model="selectedRating"
-              @change="submitRating()"
-              class="bg-gray-700 text-white border-none rounded px-3 py-2 focus:ring-2 focus:ring-blue-500"
-            >
-              <option :value="null">Add a rating</option>
-              <option v-for="i in 10" :key="i" :value="i">{{ i }} ★</option>
-            </select>
+        <!-- Member ratings list -->
+        <div v-if="ratingsData && ratingsData.ratings.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+          <div
+            v-for="entry in ratingsData.ratings"
+            :key="entry.user.id"
+            class="flex items-center justify-between gap-3 rounded-xl bg-navy-900 border border-navy-700/70 px-4 py-3"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <UserAvatar :name="entry.user.display_name" :color="entry.user.avatar_color" size="sm" />
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-white truncate">
+                  {{ entry.user.display_name }}
+                  <span v-if="entry.is_me" class="text-xs text-slate-400">(you)</span>
+                </div>
+                <div class="text-[11px] text-slate-500">{{ formatRelativeTime(entry.updated_at) }}</div>
+              </div>
+            </div>
+            <div v-if="!entry.blind_locked && entry.rating_value !== null" class="text-base font-bold text-amber-400 shrink-0">
+              ★ {{ entry.rating_value }}
+            </div>
+            <div v-else class="inline-flex items-center gap-1 text-xs text-slate-500 shrink-0">
+              <Lock class="h-3.5 w-3.5" />
+              Hidden
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Empty state -->
-      <div v-else class="text-center py-12 bg-gray-800 rounded-lg">
-        <p class="text-gray-400">Movie not found</p>
-        <button @click="$router.back()" class="mt-4 text-blue-400 hover:text-blue-300">
-          ← Back to Movies
-        </button>
-      </div>
-    </div>
+      <!-- Short Reviews (140 chars) -->
+      <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
+        <h2 class="text-xl font-bold text-white">Short Reviews</h2>
 
-    <!-- Reviews and Ratings Section -->
-    <div v-if="movie" class="space-y-4">
-      <div class="bg-gray-800 rounded-lg p-6">
-        <h2 class="text-xl font-semibold text-white mb-4">Reviews & Ratings</h2>
-        
-        <!-- Reviews List -->
-        <div v-if="reviews && reviews.length > 0" class="space-y-4">
-          <div v-for="review in reviews" :key="review.id" class="bg-gray-750 rounded-lg p-4 hover:bg-gray-700 transition-colors">
-            <!-- Review header -->
-            <div class="flex justify-between items-start mb-2">
-              <div class="flex items-center gap-3">
-                <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white">
-                  {{ review.user_id ? getInitials(review.user_id) : '?' }}
+        <!-- Review composer (only if user hasn't reviewed yet or is editing) -->
+        <form
+          v-if="!myReview || editingReview"
+          class="space-y-3 rounded-xl bg-navy-900 border border-navy-700/70 p-4"
+          @submit.prevent="submitReview"
+        >
+          <textarea
+            v-model="reviewText"
+            rows="2"
+            maxlength="140"
+            placeholder="Share a quick take (140 characters max)..."
+            class="w-full rounded-lg bg-navy-850 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+          />
+          <div class="flex items-center justify-between">
+            <span class="text-xs" :class="reviewText.length > 130 ? 'text-amber-400' : 'text-slate-500'">
+              {{ reviewText.length }}/140
+            </span>
+            <div class="flex gap-2">
+              <button
+                v-if="editingReview"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white"
+                @click="cancelEditReview"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                :disabled="!reviewText.trim()"
+                class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {{ editingReview ? 'Update Review' : 'Post Review' }}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div v-if="reviews.length > 0" class="space-y-3">
+          <div
+            v-for="review in reviews"
+            :key="review.id"
+            class="rounded-xl bg-navy-900 border border-navy-700/70 p-4 flex gap-3"
+          >
+            <UserAvatar :name="review.user.display_name" :color="review.user.avatar_color" size="sm" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-semibold text-white">{{ review.user.display_name }}</span>
+                  <span class="text-xs text-slate-500">{{ formatRelativeTime(review.updated_at) }}</span>
                 </div>
-                <div>
-                  <span class="text-gray-400 text-sm">User {{ review.user_id }}</span>
+                <div v-if="review.is_me || auth.isAdmin" class="flex items-center gap-2 text-xs">
+                  <button
+                    v-if="review.is_me"
+                    type="button"
+                    class="text-slate-400 hover:text-white"
+                    @click="startEditReview(review)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="text-rose-400 hover:text-rose-300"
+                    @click="deleteReview(review.id)"
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
-              <button 
-                v-if="userStore.isAuthenticated && canDeleteReview(review)"
-                @click="deleteReview(review.id)"
-                class="text-xs text-red-400 hover:text-red-300"
-              >
-                Delete
-              </button>
-            </div>
-
-            <!-- Rating -->
-            <div v-if="review.rating_value" class="mb-2">
-              <span class="text-blue-400">{{ review.rating_value }} ★</span>
-            </div>
-
-            <!-- Review text -->
-            <p class="text-gray-300 text-sm whitespace-pre-wrap">{{ review.comment || 'No comments provided.' }}</p>
-            
-            <!-- Timestamp -->
-            <p class="text-xs text-gray-500 mt-2">Added {{ formatDate(review.updated_at) }}</p>
-          </div>
-        </div>
-
-        <!-- No reviews -->
-        <div v-else class="text-center py-8 bg-gray-750 rounded-lg">
-          <p class="text-gray-400 text-sm">No reviews yet</p>
-        </div>
-
-        <!-- Add Review Form -->
-        <div v-if="canAddReview" class="mt-6 pt-6 border-t border-gray-700">
-          <h3 class="text-lg font-semibold text-white mb-3">Add a Review</h3>
-          <div class="space-y-3">
-            <select 
-              v-model="selectedRatingForReview"
-              @change="submitReview()"
-              class="w-full bg-gray-700 text-white border-none rounded px-4 py-2 focus:ring-2 focus:ring-blue-500"
-            >
-              <option :value="null">Add a rating (optional)</option>
-              <option v-for="i in 10" :key="i" :value="i">{{ i }} ★</option>
-            </select>
-            
-            <textarea 
-              v-model="reviewText"
-              rows="4"
-              maxlength="140"
-              placeholder="Share your thoughts about this movie..."
-              class="w-full bg-gray-700 text-white border-none rounded px-4 py-2 focus:ring-2 focus:ring-blue-500 resize-none"
-            ></textarea>
-            
-            <div class="flex justify-between items-center">
-              <span class="text-xs text-gray-500">{{ reviewText.length }}/140 characters</span>
-              <button 
-                @click="submitReview()"
-                class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded"
-              >
-                Submit Review
-              </button>
+              <p class="text-sm text-slate-200 mt-1 break-words">{{ review.review_text }}</p>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+        <p v-else class="text-sm text-slate-400">No reviews yet. Be the first to share a short take!</p>
+      </section>
 
-    <!-- Empty state if no movie -->
-    <div v-if="!movie" class="text-center py-12 bg-gray-800 rounded-lg">
-      <p class="text-gray-400">Loading movie details...</p>
-    </div>
+      <!-- Skip Logs -->
+      <section v-if="skips.length > 0" class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
+        <h2 class="text-lg font-bold text-white">Skipped By</h2>
+        <div class="space-y-2.5">
+          <div
+            v-for="skip in skips"
+            :key="skip.id"
+            class="flex items-center gap-3 rounded-xl bg-navy-900 border border-navy-700/70 px-4 py-3"
+          >
+            <UserAvatar :name="skip.user.display_name" :color="skip.user.avatar_color" size="sm" />
+            <div class="flex-1 min-w-0">
+              <div class="text-sm text-white">
+                <span class="font-medium">{{ skip.user.display_name }}</span>
+                <span class="text-xs text-slate-500 ml-2">{{ formatRelativeTime(skip.skipped_at) }}</span>
+              </div>
+              <p v-if="skip.reason" class="text-xs text-slate-400 mt-0.5">"{{ skip.reason }}"</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useUserStore } from '../stores/user'
-import { getMovie, getRating, addRating, deleteReview } from '../services/api.js'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  ArrowLeft,
+  Check,
+  Circle,
+  ExternalLink,
+  EyeOff,
+  Film,
+  Lock,
+  SkipForward,
+  Star,
+  Trash2,
+} from 'lucide-vue-next'
+import AvatarGroup from '@/components/AvatarGroup.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { api, extractApiError } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
+import type { MovieDetail, MovieRatingsResponse, ReviewItem, SkipItem } from '@/types'
+import { formatRelativeTime, formatRuntime } from '@/utils/formatDate'
 
-const userStore = useUserStore()
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const toast = useToastStore()
 
-// API state
-const movie = ref(null)
-const error = ref(null)
+const movie = ref<MovieDetail | null>(null)
+const ratingsData = ref<MovieRatingsResponse | null>(null)
+const reviews = ref<ReviewItem[]>([])
+const skips = ref<SkipItem[]>([])
 const loading = ref(true)
-const reviews = ref([])
-const skipLog = ref(null) // For skip log data
+const error = ref<string | null>(null)
 
-// Local rating/watched state (synced with backend later)
-const hasRating = ref(false)
-const rating_value = ref(0)
-const watched_at = ref(null)
-
-// Form state
-const selectedRating = ref(null)
 const reviewText = ref('')
-const selectedRatingForReview = ref(null)
+const editingReview = ref(false)
+const showSkipForm = ref(false)
+const skipReason = ref('')
 
-onMounted(async () => {
-  if (!userStore.user_id) return // Don't load if not authenticated
-  
+const movieId = computed(() => Number(route.params.movieId))
+const myReview = computed(() => reviews.value.find((r) => r.is_me) || null)
+const canDeleteMovie = computed(
+  () => Boolean(movie.value && (auth.isAdmin || movie.value.added_by.id === auth.user?.id))
+)
+
+async function loadAll() {
+  if (!Number.isFinite(movieId.value)) {
+    error.value = 'Invalid movie ID'
+    loading.value = false
+    return
+  }
+  loading.value = true
+  error.value = null
   try {
-    const [movieData, ratingData] = await Promise.all([
-      getMovie(movie.value?.tmdb_id || ''),
-      getRating(movie.value?.tmdb_id || '')
+    const [mRes, rRes, rvRes, sRes] = await Promise.all([
+      api.get<MovieDetail>(`/movies/${movieId.value}`),
+      api.get<MovieRatingsResponse>(`/movies/${movieId.value}/ratings`),
+      api.get<ReviewItem[]>(`/movies/${movieId.value}/reviews`),
+      api.get<SkipItem[]>(`/movies/${movieId.value}/skips`),
     ])
-    
-    movie.value = movieData
-    hasRating.value = !!ratingData
-    rating_value.value = ratingData?.rating_score || 0
-    watched_at.value = ratingData?.watched_at
-    
-    // Load reviews and skip log if they exist
-    try {
-      const [reviewsRes, skipRes] = await Promise.all([
-        getMovie(movie.value.tmdb_id || ''), // Reuse movie response for reviews
-        getSkipLog(movie.value.tmdb_id || '')
-      ])
-      
-      reviews.value = Array.isArray(reviewsRes.reviews) ? reviewsRes.reviews : []
-      skipLog.value = skipRes
-      
-    } catch (err) {
-      console.error('Failed to load reviews/skip log:', err)
-    }
-    
+    movie.value = mRes.data
+    ratingsData.value = rRes.data
+    reviews.value = rvRes.data
+    skips.value = sRes.data
+    skipReason.value = mRes.data.my_skip_reason || ''
   } catch (err) {
-    console.error('Failed to load movie:', err)
-    error.value = 'Failed to load movie details'
+    error.value = extractApiError(err, 'Failed to load movie')
   } finally {
     loading.value = false
   }
-})
-
-// Functions
-function getInitials(userId): string {
-  return userId.toString().charAt(0).toUpperCase() || '?'
 }
 
-function formatDate(dateString): string {
-  if (!dateString) return 'Unknown'
-  const date = new Date(dateString)
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-function getRatingColor(value): string {
-  const colors = ['text-gray-400', 'text-blue-400', 'text-green-400', 'text-yellow-400', 
-                  'text-orange-400', 'text-purple-400', 'text-pink-400', 'text-red-400',
-                  'text-brown-500', 'text-black']
-  return colors[value - 1] || 'text-gray-400'
-}
-
-function openOnIMDB(): void {
-  if (movie.value?.tmdb_id) {
-    window.open(`https://www.imdb.com/title/${movie.value.tmdb_id}/`, '_blank')
-  }
-}
-
-async function submitRating(): void {
-  if (!selectedRating.value || !movie.value.tmdb_id) return
-  
+async function handleToggleWatch() {
+  if (!movie.value) return
   try {
-    await addRating(movie.value.tmdb_id, selectedRating.value, watched_at.value ? new Date().toISOString() : null)
-    
-    // Update local state
-    hasRating.value = true
-    rating_value.value = selectedRating.value
-    
-    // Clear form
-    selectedRating.value = null
-    
+    const { data } = await api.post(`/movies/${movie.value.id}/watch`, {})
+    movie.value.my_watched = data.watched
+    movie.value.watched_by = data.watched_by
+    toast.success(data.watched ? 'Marked as watched' : 'Marked as not watched')
   } catch (err) {
-    console.error('Failed to submit rating:', err)
-    alert('Failed to submit rating. Please try again.')
+    toast.error(extractApiError(err, 'Could not update watch status'))
   }
 }
 
-async function submitReview(): void {
-  if (!reviewText.value.trim()) return
-  
-  // Save locally first, then sync with backend later
-  const newReview = {
-    id: Date.now(),
-    user_id: userStore.user_id,
-    rating_value: selectedRatingForReview.value || null,
-    comment: reviewText.value,
-    updated_at: new Date().toISOString(),
+async function submitRating(score: number) {
+  if (!movie.value) return
+  try {
+    const { data } = await api.put<MovieRatingsResponse>(`/movies/${movie.value.id}/ratings`, {
+      rating_value: score,
+      mark_watched: true,
+    })
+    ratingsData.value = data
+    const mRes = await api.get<MovieDetail>(`/movies/${movie.value.id}`)
+    movie.value = mRes.data
+    toast.success(`Rated ${score}/10 — all club ratings revealed!`)
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not submit rating'))
   }
-  
-  reviews.value.push(newReview)
+}
+
+async function removeRating() {
+  if (!movie.value) return
+  try {
+    await api.delete(`/movies/${movie.value.id}/ratings`)
+    const [mRes, rRes] = await Promise.all([
+      api.get<MovieDetail>(`/movies/${movie.value.id}`),
+      api.get<MovieRatingsResponse>(`/movies/${movie.value.id}/ratings`),
+    ])
+    movie.value = mRes.data
+    ratingsData.value = rRes.data
+    toast.info('Rating cleared')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not clear rating'))
+  }
+}
+
+function startEditReview(review: ReviewItem) {
+  reviewText.value = review.review_text
+  editingReview.value = true
+}
+
+function cancelEditReview() {
   reviewText.value = ''
-  selectedRatingForReview.value = null
-  
-  // Later: call API.addReview() with auth token when ready
+  editingReview.value = false
 }
 
-async function deleteReview(reviewId): void {
+async function submitReview() {
+  if (!movie.value || !reviewText.value.trim()) return
   try {
-    await deleteReview(reviewId)
-    // Remove from local list
-    reviews.value = reviews.value.filter(r => r.id !== reviewId)
+    if (editingReview.value && myReview.value) {
+      const { data } = await api.put<ReviewItem>(`/reviews/${myReview.value.id}`, {
+        review_text: reviewText.value.trim(),
+      })
+      reviews.value = reviews.value.map((r) => (r.id === data.id ? data : r))
+      toast.success('Review updated')
+    } else {
+      const { data } = await api.post<ReviewItem>(`/movies/${movie.value.id}/reviews`, {
+        review_text: reviewText.value.trim(),
+      })
+      reviews.value.unshift(data)
+      toast.success('Review posted')
+    }
+    reviewText.value = ''
+    editingReview.value = false
   } catch (err) {
-    console.error('Failed to delete review:', err)
-    alert('Failed to delete review')
+    toast.error(extractApiError(err, 'Could not save review'))
   }
 }
 
-function canDeleteReview(review): boolean {
-  return userStore.user_id === review.user_id
+async function deleteReview(reviewId: number) {
+  try {
+    await api.delete(`/reviews/${reviewId}`)
+    reviews.value = reviews.value.filter((r) => r.id !== reviewId)
+    editingReview.value = false
+    toast.info('Review deleted')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not delete review'))
+  }
 }
 
-function canAddReview(): boolean {
-  // Check if already reviewed (would also check backend state later)
-  return !hasRating.value || true
+async function saveSkip() {
+  if (!movie.value) return
+  try {
+    await api.post(`/movies/${movie.value.id}/skips`, {
+      reason: skipReason.value.trim() || null,
+    })
+    const [mRes, sRes] = await Promise.all([
+      api.get<MovieDetail>(`/movies/${movie.value.id}`),
+      api.get<SkipItem[]>(`/movies/${movie.value.id}/skips`),
+    ])
+    movie.value = mRes.data
+    skips.value = sRes.data
+    showSkipForm.value = false
+    toast.info('Movie marked as skipped')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not skip movie'))
+  }
 }
 
-// Display skip log if exists
-if (skipLog.value && skipLog.value.skipped_at) {
-  const now = new Date().toISOString()
-  const skipped = new Date(skipLog.value.skipped_at) < new Date(now)
-  console.log('Skip status:', skipped ? 'expired' : 'active')
+async function removeSkip() {
+  if (!movie.value) return
+  try {
+    await api.delete(`/movies/${movie.value.id}/skips`)
+    const [mRes, sRes] = await Promise.all([
+      api.get<MovieDetail>(`/movies/${movie.value.id}`),
+      api.get<SkipItem[]>(`/movies/${movie.value.id}/skips`),
+    ])
+    movie.value = mRes.data
+    skips.value = sRes.data
+    skipReason.value = ''
+    showSkipForm.value = false
+    toast.info('Skip removed')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not remove skip'))
+  }
 }
 
+async function handleDeleteMovie() {
+  if (!movie.value) return
+  if (!window.confirm(`Delete "${movie.value.title}" from the shared list? This removes all ratings and reviews.`)) {
+    return
+  }
+  try {
+    await api.delete(`/movies/${movie.value.id}`)
+    toast.success('Movie deleted')
+    router.replace('/movies')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not delete movie'))
+  }
+}
+
+onMounted(loadAll)
+watch(() => route.params.movieId, loadAll)
 </script>

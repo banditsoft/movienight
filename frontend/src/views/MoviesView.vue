@@ -1,195 +1,223 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-2xl font-bold text-white">Movies to Watch</h1>
-      <div class="text-gray-400">{{ movies.length }} movies in list</div>
-    </div>
-
-    <!-- Filter/Search -->
-    <div class="bg-gray-800 rounded-lg p-4 flex gap-4 items-center">
-      <input
-        v-model="searchQuery"
-        type="text"
-        placeholder="Search movies..."
-        class="flex-1 bg-gray-700 border-none text-white rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500"
-      />
-    </div>
-
-    <!-- Movie Grid -->
-    <div v-if="filteredMovies.length > 0" class="grid grid-cols-3 gap-4">
-      <div
-        v-for="movie in filteredMovies"
-        :key="movie.id"
-        class="bg-gray-800 rounded-lg overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
-        @click="viewMovie(movie)"
+  <div class="space-y-6">
+    <!-- Header matching docs/design/concept.png -->
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight text-white">Shared Movie List</h1>
+        <p class="text-slate-300 mt-1 text-[15px]">Add, track and see who has watched what!</p>
+      </div>
+      <button
+        type="button"
+        class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-600/25 transition-colors shrink-0"
+        @click="addModalOpen = true"
       >
-        <!-- Poster -->
-        <div 
-          class="aspect-[2/3] bg-gray-700 relative"
-          :style="{ backgroundImage: movie.poster_path ? `url(${movie.poster_path})` : 'none', backgroundSize: 'cover' }"
-        >
-          <div v-if="!movie.poster_path" class="w-full h-full flex items-center justify-center text-gray-500">
-            No poster
-          </div>
-          
-          <!-- Overlay on hover -->
-          <div class="absolute inset-0 bg-black/80 opacity-0 hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
-            <button @click.stop="markWatched(movie)" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded mb-2">
-              Mark as Watched (No Rating)
-            </button>
-            
-            <div class="space-y-2">
-              <button 
-                :disabled="hasRating(movie)"
-                @click.stop="openRateModal(movie)"
-                class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:text-gray-400 text-white font-semibold py-2 rounded"
-              >
-                {{ hasRating(movie) ? 'Rated' : 'Rate Movie' }}
-              </button>
-              
-              <button 
-                v-if="!hasRating(movie)"
-                @click.stop="openReviewModal(movie)"
-                class="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 rounded"
-              >
-                Add Review
-              </button>
-              
-              <button 
-                v-if="!hasSkipLog(movie)"
-                @click.stop="openSkipModal(movie)"
-                class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded"
-              >
-                Skip Movie
-              </button>
-            </div>
-          </div>
-        </div>
+        <Plus class="h-4 w-4 stroke-[2.5]" />
+        Add Movie
+      </button>
+    </div>
 
-        <!-- Title -->
-        <div class="p-3">
-          <h3 class="font-semibold text-white truncate">{{ movie.title }}</h3>
-          <p v-if="movie.tmdb_id" class="text-sm text-gray-500">#{{ movie.tmdb_id }}</p>
-          
-          <!-- Watched status -->
-          <div 
-            v-if="hasRating(movie)"
-            class="mt-2 inline-flex items-center gap-1 text-xs text-green-400 bg-green-900/30 px-2 py-1 rounded"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-            </svg>
-            Watched by you
-          </div>
-          
-          <!-- Rating -->
-          <div 
-            v-if="hasRating(movie)"
-            class="mt-2 inline-flex items-center gap-1 text-xs text-white bg-blue-900/30 px-2 py-1 rounded"
-          >
-            <span :class="getRatingColor(movie.rating_value)">★</span>
-            {{ movie.rating_value }}
-          </div>
-        </div>
+    <!-- Search + Segmented Filter Pills -->
+    <div class="flex flex-col md:flex-row md:items-center gap-3">
+      <div class="relative flex-1">
+        <Search class="h-4 w-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          v-model="searchInput"
+          type="text"
+          placeholder="Search movies..."
+          class="w-full rounded-xl bg-navy-850 border border-navy-700/80 pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        />
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          v-for="tab in filterTabs"
+          :key="tab.id"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap"
+          :class="moviesStore.statusFilter === tab.id
+            ? 'bg-brand-500 text-white shadow-md shadow-brand-600/25'
+            : 'bg-navy-850 border border-navy-700/80 text-slate-200 hover:bg-navy-800'"
+          @click="moviesStore.setFilter(tab.id)"
+        >
+          {{ tab.label }} ({{ tab.count }})
+        </button>
       </div>
     </div>
 
-    <!-- Empty state -->
-    <div v-else class="text-center py-12 bg-gray-800 rounded-lg">
-      <p class="text-gray-400">No movies found matching your search</p>
+    <!-- Table Card -->
+    <div class="rounded-2xl bg-navy-850/90 border border-navy-700/70 overflow-hidden shadow-xl">
+      <div v-if="moviesStore.loading && moviesStore.items.length === 0" class="py-16 flex justify-center">
+        <div class="h-8 w-8 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
+      </div>
+
+      <div v-else-if="moviesStore.error" class="p-8 text-center">
+        <p class="text-red-300 text-sm mb-3">{{ moviesStore.error }}</p>
+        <button
+          type="button"
+          class="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-sm text-white"
+          @click="load"
+        >
+          Retry
+        </button>
+      </div>
+
+      <div v-else-if="moviesStore.items.length > 0" class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-navy-800/70 border-b border-navy-700/80 text-xs font-semibold text-slate-200 tracking-wide">
+              <th class="px-5 py-3.5">Movie</th>
+              <th class="px-5 py-3.5 hidden sm:table-cell">Added By</th>
+              <th class="px-5 py-3.5 hidden md:table-cell">Watched By</th>
+              <th class="px-5 py-3.5 text-right sm:text-left">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <MovieTableRow
+              v-for="movie in moviesStore.items"
+              :key="movie.id"
+              :movie="movie"
+              :toggling="togglingId === movie.id"
+              @open="(id) => router.push(`/movies/${id}`)"
+              @toggle-watch="handleToggleWatch"
+            />
+          </tbody>
+        </table>
+      </div>
+
+      <div v-else class="py-16 px-6 text-center">
+        <Film class="h-10 w-10 text-slate-600 mx-auto mb-3" />
+        <p class="text-slate-200 font-medium">No movies match your view</p>
+        <p class="text-slate-400 text-sm mt-1">
+          {{ moviesStore.search ? 'Try clearing your search filter.' : 'Click "+ Add Movie" to start the shared club list.' }}
+        </p>
+      </div>
     </div>
+
+    <!-- Pagination Footer -->
+    <div v-if="moviesStore.total > 0" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+      <p class="text-sm text-slate-400">
+        Showing {{ rangeStart }}–{{ rangeEnd }} of {{ moviesStore.total }} movies
+      </p>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          :disabled="moviesStore.page <= 1"
+          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-850 border border-navy-700/80 text-sm text-slate-300 hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed"
+          @click="moviesStore.setPage(moviesStore.page - 1)"
+        >
+          <ChevronLeft class="h-4 w-4" />
+          Previous
+        </button>
+
+        <button
+          v-for="pageNum in visiblePages"
+          :key="pageNum"
+          type="button"
+          class="min-w-[36px] h-9 rounded-lg text-sm font-medium transition-colors"
+          :class="pageNum === moviesStore.page
+            ? 'bg-brand-500 text-white shadow-sm shadow-brand-600/30'
+            : 'bg-navy-850 border border-navy-700/80 text-slate-300 hover:bg-navy-800'"
+          @click="moviesStore.setPage(pageNum)"
+        >
+          {{ pageNum }}
+        </button>
+
+        <button
+          type="button"
+          :disabled="moviesStore.page >= moviesStore.totalPages"
+          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-850 border border-navy-700/80 text-sm text-slate-300 hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed"
+          @click="moviesStore.setPage(moviesStore.page + 1)"
+        >
+          Next
+          <ChevronRight class="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+
+    <AddMovieModal
+      :open="addModalOpen"
+      @close="addModalOpen = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { fetchMovies } from '../services/api.js'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ChevronLeft, ChevronRight, Film, Plus, Search } from 'lucide-vue-next'
+import AddMovieModal from '@/components/AddMovieModal.vue'
+import MovieTableRow from '@/components/MovieTableRow.vue'
+import { extractApiError } from '@/services/api'
+import { useMoviesStore, type MovieStatusFilter } from '@/stores/movies'
+import { useToastStore } from '@/stores/toast'
 
-// Load movies from API (with mock fallback)
-const movies = ref([])
-const loading = ref(true)
-const error = ref(null)
+const router = useRouter()
+const moviesStore = useMoviesStore()
+const toast = useToastStore()
 
-onMounted(async () => {
+const addModalOpen = ref(false)
+const togglingId = ref<number | null>(null)
+const searchInput = ref(moviesStore.search)
+let debounceTimer: number | null = null
+
+const filterTabs = computed<{ id: MovieStatusFilter; label: string; count: number }[]>(() => [
+  { id: 'all', label: 'All', count: moviesStore.counts.all },
+  { id: 'watched', label: 'Watched', count: moviesStore.counts.watched },
+  { id: 'unwatched', label: 'Unwatched', count: moviesStore.counts.unwatched },
+])
+
+const rangeStart = computed(() =>
+  moviesStore.total === 0 ? 0 : (moviesStore.page - 1) * moviesStore.pageSize + 1
+)
+const rangeEnd = computed(() =>
+  Math.min(moviesStore.total, moviesStore.page * moviesStore.pageSize)
+)
+
+const visiblePages = computed(() => {
+  const total = moviesStore.totalPages
+  const current = moviesStore.page
+  const start = Math.max(1, current - 2)
+  const end = Math.min(total, start + 4)
+  const pages: number[] = []
+  for (let p = Math.max(1, end - 4); p <= end; p++) {
+    pages.push(p)
+  }
+  return pages
+})
+
+watch(searchInput, (val) => {
+  if (debounceTimer !== null) window.clearTimeout(debounceTimer)
+  debounceTimer = window.setTimeout(() => {
+    moviesStore.setSearch(val).catch(() => {})
+  }, 250)
+})
+
+async function load() {
   try {
-    const data = await fetchMovies()
-    movies.value = Array.isArray(data) ? data : [data]
+    await moviesStore.fetchMovies()
   } catch (err) {
-    console.error('Failed to load movies:', err)
-    // Fallback mock data
-    movies.value = [
-      { id: 1, title: 'Movie 1', tmdb_id: 123, poster_path: null },
-      { id: 2, title: 'Movie 2', tmdb_id: 456, poster_path: null },
-      { id: 3, title: 'Movie 3', tmdb_id: 789, poster_path: null },
-    ]
+    toast.error(extractApiError(err, 'Failed to load movies'))
+  }
+}
+
+async function handleToggleWatch(movieId: number) {
+  togglingId.value = movieId
+  try {
+    const res = await moviesStore.toggleWatched(movieId)
+    toast.success(res.watched ? 'Marked as watched' : 'Marked as not watched')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not update watch status'))
   } finally {
-    loading.value = false
-  }
-})
-
-const searchQuery = ref('')
-
-const filteredMovies = computed(() => {
-  if (!searchQuery.value) return movies.value
-  return movies.value.filter(m => m.title.toLowerCase().includes(searchQuery.value.toLowerCase()))
-})
-
-// Check localStorage for user's rating state
-function hasRating(movie): boolean {
-  const key = `rating_${movie.id}`
-  return localStorage.getItem(key) !== null
-}
-
-function getRatingValue(movie): number {
-  const key = `rating_${movie.id}`
-  return parseInt(localStorage.getItem(key) || '0')
-}
-
-// Store rating locally (would sync with backend later)
-async function updateRating(movie, score, watched) {
-  try {
-    // Store in localStorage for now
-    localStorage.setItem(`rating_${movie.id}`, score.toString())
-    if (watched) {
-      localStorage.setItem(`watched_${movie.id}`, '1')
-    } else {
-      localStorage.removeItem(`watched_${movie.id}`)
-    }
-    
-    // Later: call API.addRating() with auth token
-    // await addRating(movie.tmdb_id, currentUser.id, score, watched)
-  } catch (err) {
-    console.error('Failed to store rating:', err)
+    togglingId.value = null
   }
 }
 
-function viewMovie(movie): void {
-  // Navigate to detail view (would be in routes)
-  console.log('Viewing movie:', movie)
-}
+onMounted(() => {
+  load()
+})
 
-function markWatched(movie): void {
-  console.log('Marking as watched:', movie.id)
-  // Call POST /movies/{movie_id}/rating-watch
-}
-
-function openRateModal(movie): void {
-  console.log('Opening rate modal for:', movie.id)
-}
-
-function openReviewModal(movie): void {
-  console.log('Opening review modal for:', movie.id)
-}
-
-function openSkipModal(movie): void {
-  console.log('Opening skip modal for:', movie.id)
-}
-
-function getRatingColor(value): string {
-  const colors = ['text-gray-400', 'text-blue-400', 'text-green-400', 'text-yellow-400', 
-                  'text-orange-400', 'text-purple-400', 'text-pink-400', 'text-red-400',
-                  'text-brown-500', 'text-black']
-  return colors[value - 1] || 'text-gray-400'
-}
-
+onUnmounted(() => {
+  if (debounceTimer !== null) window.clearTimeout(debounceTimer)
+})
 </script>

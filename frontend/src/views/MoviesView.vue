@@ -23,7 +23,7 @@
         <input
           v-model="searchInput"
           type="text"
-          placeholder="Search movies..."
+          placeholder="Search movies, genres, or member..."
           class="w-full rounded-xl bg-navy-850 border border-navy-700/80 pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
         />
       </div>

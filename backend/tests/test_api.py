@@ -123,6 +123,12 @@ def test_independent_watch_status_and_filtering(client: TestClient, admin_user: 
     # Movie remains visible on Jess's list with Owen shown in watched_by
     assert [u["display_name"] for u in jess_all["items"][0]["watched_by"]] == ["Owen"]
 
+    # Search by added_by display name
+    by_owen = client.get("/api/movies?search=owen", headers=jess).json()
+    assert len(by_owen["items"]) == 1
+    by_jess = client.get("/api/movies?search=jess", headers=jess).json()
+    assert len(by_jess["items"]) == 0
+
 
 def test_blind_ratings_1_to_10_enforcement(client: TestClient, admin_user: User):
     owen = login_headers(client, "admin@filmclub.local", "adminpass123")

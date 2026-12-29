@@ -241,12 +241,18 @@ def list_movies(
     filtered = list(all_movies)
     if search and search.strip():
         needle = search.strip().lower()
+        user_names = {
+            u.id: u.display_name.lower()
+            for u in session.exec(select(User)).all()
+            if u.id is not None
+        }
         filtered = [
             m for m in filtered
             if needle in m.title.lower()
             or (m.original_title and needle in m.original_title.lower())
             or (m.genres and needle in m.genres.lower())
             or (m.release_year and needle in str(m.release_year))
+            or needle in user_names.get(m.added_by_user_id, "")
         ]
 
     if status_filter == "watched":

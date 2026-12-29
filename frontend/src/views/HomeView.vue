@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <h1 class="text-3xl font-bold text-white mb-4">Welcome to The Fellowship of the Reel</h1>
+    <h1 class="text-3xl font-bold text-white mb-4">Welcome to Film Club App</h1>
     
     <!-- Quick Actions -->
     <div class="grid grid-cols-2 gap-4">

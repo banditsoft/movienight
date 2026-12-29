@@ -3,7 +3,7 @@
     <nav class="border-b border-gray-800 bg-gray-900/50 backdrop-blur sticky top-0 z-50">
       <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
         <router-link to="/" class="text-xl font-bold hover:text-green-400 transition-colors">
-          The Fellowship of the Reel
+          Film Club App
         </router-link>
         <div class="flex gap-4 items-center">
           <router-link to="/movies" class="text-sm text-gray-300 hover:text-white transition-colors">Movies</router-link>

@@ -1,4 +1,4 @@
-"""The Fellowship of the Reel - FastAPI Application."""
+"""Film Club App - FastAPI Application."""
 import secrets
 from datetime import timedelta
 from fastapi import FastAPI, Depends, HTTPException, status
@@ -22,7 +22,7 @@ tmdb_service = TMDBService()
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="The Fellowship of the Reel",
+    title="Film Club App",
     description="A self-hosted movie club application for sharing movies among members",
     version="1.0.0"
 )

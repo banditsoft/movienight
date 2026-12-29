@@ -6,7 +6,7 @@ from db.database import get_engine
 
 # Create admin user
 ADMIN_USERNAME = "admin"
-ADMIN_EMAIL = "admin@fellowship.com"
+ADMIN_EMAIL = "admin@filmclub.app"
 ADMIN_PASSWORD = "admin123"  # Change this in production!
 
 

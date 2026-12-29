@@ -3,9 +3,9 @@ version: '3.8'
 services:
   db:
     image: postgres:15-alpine
-    container_name: fellowship_db
+    container_name: filmclub_db
     environment:
-      POSTGRES_DB: fellowship
+      POSTGRES_DB: filmclub
       POSTGRES_USER: user
       POSTGRES_PASSWORD: secret
     ports:
@@ -17,11 +17,11 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: fellowship_backend
+    container_name: filmclub_backend
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql://user:secret@db:5432/fellowship
+      DATABASE_URL: postgresql://user:secret@db:5432/filmclub
     depends_on:
       - db
 
@@ -29,11 +29,11 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: fellowship_frontend
+    container_name: filmclub_frontend
     ports:
       - "3000:80"
     depends_on:
       - backend
 
 volumes:
-  fellowship_db_data:
+  filmclub_db_data:

@@ -1,4 +1,4 @@
-# The Fellowship of the Reel
+# Film Club App
 ## Project Requirements and Technical Specification
 
 **Document version:** 2.2

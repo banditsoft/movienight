@@ -1,4 +1,4 @@
-"""Database models for The Fellowship of the Reel using SQLModel."""
+"""Database models for Film Club App using SQLModel."""
 from datetime import datetime, timedelta
 from typing import List, Optional
 from sqlmodel import SQLModel, Field, Relationship, Column

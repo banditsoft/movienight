@@ -1,6 +1,6 @@
-# The Fellowship of the Reel 🎬
+# Film Club App 🎬
 
-A self-hosted private movie club web application for organizing movie nights and tracking what you've watched. Rate films, submit short reviews, and discover new movies with your fellowship!
+A self-hosted private movie club web application for organizing movie nights and tracking what you've watched. Rate films, submit short reviews, and discover new movies with friends!
 
 ## Features
 
@@ -155,7 +155,7 @@ Create a `.env` file in the root directory:
 
 ```bash
 # Database
-DATABASE_URL=postgresql://user:password@localhost:5432/fellowship
+DATABASE_URL=postgresql://user:password@localhost:5432/filmclub
 
 # TMDB API Key (optional, for auto-fetching metadata)
 TMDB_API_KEY=your_api_key_here
@@ -165,7 +165,7 @@ SECRET_KEY=your_secret_key_here
 DEBUG=True
 
 # Admin
-ADMIN_EMAIL=admin@fellowship.com
+ADMIN_EMAIL=admin@filmclub.app
 ```
 
 ### Docker Environment
@@ -185,7 +185,7 @@ Then edit with your values.
 Check that PostgreSQL is running and accessible:
 ```bash
 docker-compose ps
-docker logs fellowship_db
+docker logs filmclub_db
 ```
 
 ### CORS errors
@@ -200,7 +200,7 @@ VITE_API_URL=http://localhost:8000
 Check Nginx configuration and logs:
 ```bash
 sudo nginx -t
-sudo docker-compose logs -f fellowship_nginx
+sudo docker-compose logs -f filmclub_nginx
 ```
 
 ## Contributing
@@ -217,5 +217,3 @@ MIT License - See LICENSE file for details
 ## Credits
 
 Built with ❤️ for movie lovers everywhere!
-
-Inspired by The Fellowship of the Ring, but focused on movies instead of Middle-earth adventures. 🧙‍♂️🎬

@@ -1,5 +1,5 @@
 /**
- * Core type definitions for The Fellowship of the Reel
+ * Core type definitions for Film Club App
  */
 
 import { Definition } from 'pinia'

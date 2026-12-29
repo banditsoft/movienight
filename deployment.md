@@ -1,8 +1,8 @@
-# The Fellowship of the Reel - Deployment Guide
+# Film Club App - Deployment Guide
 
 ## Overview
 
-The Fellowship of the Reel is a self-hosted movie club web application for sharing movies among invite-only members with TMDB integration, blind ratings, and social features.
+Film Club App is a self-hosted movie club web application for sharing movies among invite-only members with TMDB integration, blind ratings, and social features.
 
 ## Prerequisites
 
@@ -43,7 +43,7 @@ Edit `backend/.env`:
 
 ```bash
 # Database (PostgreSQL)
-POSTGRES_DB=fellowship
+POSTGRES_DB=filmclub
 POSTGRES_USER=user
 POSTGRES_PASSWORD=your_secure_password_here
 
@@ -101,7 +101,7 @@ Follow the prompts to set email, password, and display name.
 1. Start the backend without database migrations:
    ```bash
    # Comment out migration check in main.py temporarily or run:
-   python -c "from db.models import User; from sqlmodel import Session; from db.database import get_engine; engine = get_engine(); conn = engine.connect(); conn.execute('INSERT INTO users (email, username, password, display_name, is_active, is_admin) VALUES (%s, %s, %s, %s, %s, %s)', ('admin@fellowship.local', 'admin', 'password', 'Admin User', True, True)); conn.commit();"
+   python -c "from db.models import User; from sqlmodel import Session; from db.database import get_engine; engine = get_engine(); conn = engine.connect(); conn.execute('INSERT INTO users (email, username, password, display_name, is_active, is_admin) VALUES (%s, %s, %s, %s, %s, %s)', ('admin@filmclub.local', 'admin', 'password', 'Admin User', True, True)); conn.commit();"
    ```
 
 2. Or simply skip migration check by modifying `backend/main.py`:
@@ -189,7 +189,7 @@ kill -9 <PID>
 docker-compose logs db
 
 # Verify database is accessible
-docker-compose exec db psql -U user -d fellowship -c "SELECT version();"
+docker-compose exec db psql -U user -d filmclub -c "SELECT version();"
 
 # Reset database (last resort)
 docker-compose down -v  # Removes volumes

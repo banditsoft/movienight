@@ -1,4 +1,4 @@
-"""The Fellowship of the Reel - Backend Application."""
+"""Film Club App - Backend Application."""
 
 from app.main import app
 

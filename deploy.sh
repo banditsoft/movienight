@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deployment script for The Fellowship of the Reel
+# Deployment script for Film Club App
 # This script sets up and starts all services
 
 set -e
@@ -7,7 +7,7 @@ set -e
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${PROJECT_DIR}/.env"
 
-echo "🎬 The Fellowship of the Reel - Deployment Script"
+echo "🎬 Film Club App - Deployment Script"
 echo "=================================================="
 echo ""
 
@@ -16,7 +16,7 @@ if [ ! -f "$ENV_FILE" ]; then
     echo "⚠️  No .env file found. Creating default configuration..."
     cat > "$ENV_FILE" << 'EOF'
 # Database Configuration
-DATABASE_URL=postgresql://user:secret@localhost:5432/fellowship
+DATABASE_URL=postgresql://user:secret@localhost:5432/filmclub
 
 # TMDB API Key (optional, for auto-fetching metadata)
 TMDB_API_KEY=your_api_key_here
@@ -25,7 +25,7 @@ TMDB_API_KEY=your_api_key_here
 SECRET_KEY=change_this_to_a_random_secret_key_in_production
 
 # Admin Settings
-ADMIN_EMAIL=admin@fellowship.com
+ADMIN_EMAIL=admin@filmclub.app
 
 # CORS Origins
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000

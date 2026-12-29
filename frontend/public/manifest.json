@@ -1,6 +1,6 @@
 {
-  "name": "The Fellowship of the Reel",
-  "short_name": "FoTR",
+  "name": "Film Club App",
+  "short_name": "Film Club",
   "description": "A self-hosted movie club application for sharing movies among members",
   "start_url": "/",
   "display": "standalone",

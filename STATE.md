@@ -1,4 +1,4 @@
-# Project State - The Fellowship of the Reel
+# Project State - Film Club App
 
 ### Agent Rules
 - Never run `git commit`, `git push`, or other git write commands. Leave all changes uncommitted so I can review and commit them myself.

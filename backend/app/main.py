@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 
 app = FastAPI(
-    title="The Fellowship of the Reel API",
+    title="Film Club App API",
     description="A movie club tracking app for The Lord of the Rings fans",
     version="0.1.0"
 )

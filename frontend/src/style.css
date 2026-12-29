@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Custom dark theme for The Fellowship of the Reel */
+/* Custom dark theme for Film Club App */
 body {
   @apply bg-gray-950 text-white font-sans antialiased;
 }

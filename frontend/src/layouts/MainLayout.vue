@@ -3,10 +3,16 @@
     <!-- Mobile Header -->
     <div class="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-navy-900 border-b border-navy-700/80 px-4 flex items-center justify-between">
       <router-link to="/movies" class="flex items-center gap-2.5 font-bold text-lg text-white">
-        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500 text-white">
+        <img
+          v-if="configStore.sidebarLogoUrl"
+          :src="configStore.sidebarLogoUrl"
+          :alt="configStore.sidebarHeading"
+          class="h-8 w-8 rounded-lg object-contain"
+        />
+        <span v-else class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500 text-white">
           <Clapperboard class="h-4.5 w-4.5" />
         </span>
-        Movie List
+        {{ configStore.sidebarHeading }}
       </router-link>
       <button
         type="button"
@@ -38,10 +44,16 @@
           class="flex flex-col items-center gap-2 group"
           @click="mobileMenuOpen = false"
         >
-          <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500 shadow-lg shadow-brand-500/25 group-hover:bg-brand-600 transition-colors">
+          <img
+            v-if="configStore.sidebarLogoUrl"
+            :src="configStore.sidebarLogoUrl"
+            :alt="configStore.sidebarHeading"
+            class="h-12 w-12 rounded-xl object-contain shadow-lg"
+          />
+          <span v-else class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500 shadow-lg shadow-brand-500/25 group-hover:bg-brand-600 transition-colors">
             <Clapperboard class="h-7 w-7 text-white" />
           </span>
-          <span class="text-xl font-bold tracking-tight text-white">Movie List</span>
+          <span class="text-xl font-bold tracking-tight text-white">{{ configStore.sidebarHeading }}</span>
         </router-link>
       </div>
 
@@ -145,11 +157,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { Clapperboard, Home, LogOut, Menu, Settings, Users, X } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useConfigStore } from '@/stores/config'
 import { useMembersStore } from '@/stores/members'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const configStore = useConfigStore()
 const membersStore = useMembersStore()
 
 const mobileMenuOpen = ref(false)

@@ -143,7 +143,7 @@ Comprehensive movie management capabilities:
 - Create movies with metadata (title, year, director, genre)
 - Read and search existing movies
 - Update movie information
-- Delete movies (with confirmation)
+- Delete movies (with confirmation; only the member who added the movie or an admin can delete it)
 
 ### Movie Metadata
 - Title, release year, runtime
@@ -309,7 +309,7 @@ Backend RESTful API specifications:
 
 ### Movie & Activity Endpoints (Implemented)
 - `GET /api/movies` (paginated, search, `status=all|watched|unwatched`, counts, `added_by`, `watched_by`)
-- `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}`
+- `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}` (only the member who added the movie or an admin can delete it)
 - `GET /api/movies/tmdb/search`, `POST /api/movies/tmdb/import`
 - `POST /api/movies/{id}/watch` (independent per-user watched toggle)
 - `GET / PUT / DELETE /api/movies/{id}/ratings` (1–10 blind-rating enforcement)

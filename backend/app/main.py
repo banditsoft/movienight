@@ -36,3 +36,12 @@ app.include_router(users.router, prefix=API_PREFIX)
 @app.get("/api/health", tags=["Health"])
 def health_check():
     return {"status": "healthy"}
+
+
+@app.get("/api/config", tags=["Config"])
+def get_public_config():
+    return {
+        "sidebar_heading": settings.sidebar_heading,
+        "movie_list_heading": settings.movie_list_heading,
+        "sidebar_logo_url": settings.sidebar_logo_url,
+    }

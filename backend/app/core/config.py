@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173"
     app_base_url: str = "http://localhost:3001"
 
+    # UI Branding / Headings (runtime configurable)
+    sidebar_heading: str = "Movie List"
+    movie_list_heading: str = "Shared Movie List"
+    sidebar_logo_url: str = ""
+
     # Presence threshold (minutes)
     online_window_minutes: int = 5
 

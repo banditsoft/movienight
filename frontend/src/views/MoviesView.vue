@@ -3,7 +3,7 @@
     <!-- Header matching docs/design/concept.png -->
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-bold tracking-tight text-white">Shared Movie List</h1>
+        <h1 class="text-3xl font-bold tracking-tight text-white">{{ configStore.movieListHeading }}</h1>
         <p class="text-slate-300 mt-1 text-[15px]">Add, track and see who has watched what!</p>
       </div>
       <button
@@ -149,10 +149,12 @@ import { ChevronLeft, ChevronRight, Film, Plus, Search } from 'lucide-vue-next'
 import AddMovieModal from '@/components/AddMovieModal.vue'
 import MovieTableRow from '@/components/MovieTableRow.vue'
 import { extractApiError } from '@/services/api'
+import { useConfigStore } from '@/stores/config'
 import { useMoviesStore, type MovieStatusFilter } from '@/stores/movies'
 import { useToastStore } from '@/stores/toast'
 
 const router = useRouter()
+const configStore = useConfigStore()
 const moviesStore = useMoviesStore()
 const toast = useToastStore()
 

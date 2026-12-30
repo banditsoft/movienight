@@ -162,18 +162,18 @@
               stroke="#0f172a"
               stroke-width="2.5"
             />
-            <g :transform="labelTransform(idx, items.length)">
+            <g :transform="labelPillTransform(idx, items.length)">
               <rect
-                :x="CX + 98 - pillWidth(truncateLabel(item.label, maxChars)) / 2"
-                :y="CY - pillHeight / 2"
+                :x="-pillWidth(truncateLabel(item.label, maxChars)) / 2"
+                :y="-pillHeight / 2"
                 :width="pillWidth(truncateLabel(item.label, maxChars))"
                 :height="pillHeight"
-                rx="6"
-                fill="rgba(15, 23, 42, 0.8)"
+                :rx="pillHeight / 2"
+                fill="rgba(15, 23, 42, 0.84)"
               />
               <text
-                :x="CX + 98"
-                :y="CY + labelYOffset"
+                x="0"
+                :y="labelYOffset"
                 text-anchor="middle"
                 fill="#ffffff"
                 :font-size="labelFontSize"
@@ -300,7 +300,10 @@ function pillWidth(label: string): number {
 
 function labelPillTransform(index: number, total: number): string {
   if (total === 1) return `translate(${CX}, 112)`
-  return labelTransform(index, total)
+  const midAngle = (index + 0.5) * (360 / total)
+  const dist = total <= 4 ? 98 : total <= 8 ? 104 : 112
+  const pt = polarToCartesian(midAngle, dist)
+  return `translate(${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`
 }
 
 const maxChars = computed(() => {

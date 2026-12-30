@@ -124,6 +124,7 @@ The admin panel provides system-wide management:
 
 ### Admin Features
 - User management (create, ban, reset passwords)
+- Database backup & restore (admin-only JSON export/import in Settings, including `app_secrets` with a security warning; one-time disaster-recovery restore on `/setup`)
 - Event approval/rejection
 - Review moderation
 
@@ -271,6 +272,7 @@ Backend RESTful API specifications:
 ### Authentication & Invite Endpoints
 - `GET /api/auth/bootstrap-status`
 - `POST /api/auth/setup` (one-time admin creation; locked once any user exists)
+- `POST /api/auth/setup/restore` (one-time disaster-recovery JSON backup restore; locked once any user exists)
 - `POST /api/auth/login`
 - `POST /api/auth/register` (requires valid single-use invite token)
 - `GET /api/auth/me`
@@ -300,6 +302,8 @@ Backend RESTful API specifications:
 - `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`, `DELETE /api/notifications`
 - `GET /api/notifications/push/vapid-public-key`, `GET /api/notifications/push/status`
 - `POST /api/notifications/push/subscribe`, `DELETE /api/notifications/push/subscribe`, `POST /api/notifications/push/test`
+- `GET /api/admin/backup/export` (admin only; downloads versioned JSON backup of all tables including `app_secrets`)
+- `POST /api/admin/backup/import` (admin only; validates and atomically restores JSON backup, 25 MB limit)
 
 > Interactive OpenAPI docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) are enabled only when `DEBUG=true`.
 
@@ -319,7 +323,7 @@ Vue 3 frontend with PWA capabilities:
 - User profile and activity view
 - Member directory and admin invite manager
 - Notifications view (in-app feed, unread indicators, mark-all-read, clear-all) backed by service worker (`/sw.js`) for Web Push on mobile/PWA
-- Settings view (appearance, profile, password, notification preferences, per-device Web Push enable/disable/test)
+- Settings view (appearance, profile, password, notification preferences, per-device Web Push enable/disable/test, admin-only JSON backup & restore with security warning)
 
 ### Responsive Design
 - Mobile-first approach

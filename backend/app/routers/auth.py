@@ -1,5 +1,5 @@
 """Authentication endpoints: login, invite-based register, me, heartbeat."""
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -19,6 +19,12 @@ from app.schemas import (
     SetupRequest,
     TokenResponse,
     UserOut,
+)
+from app.services.backup import (
+    MAX_BACKUP_BYTES,
+    BackupValidationError,
+    parse_backup_bytes,
+    restore_backup,
 )
 from app.services.helpers import is_user_online, pick_avatar_color
 
@@ -88,6 +94,40 @@ def first_run_setup(payload: SetupRequest, session: Session = Depends(get_sessio
 
     token = create_access_token(user.id)  # type: ignore[arg-type]
     return TokenResponse(access_token=token, user=_user_out(user))
+
+
+@router.post("/setup/restore")
+async def first_run_restore(
+    file: UploadFile = File(...),
+    session: Session = Depends(get_session),
+):
+    """One-time disaster recovery restore. Permanently locked once any user exists."""
+    if session.exec(select(User.id)).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Initial setup has already been completed",
+        )
+
+    raw = await file.read(MAX_BACKUP_BYTES + 1)
+    if len(raw) > MAX_BACKUP_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Backup file exceeds the 25 MB limit.",
+        )
+
+    try:
+        payload = parse_backup_bytes(raw)
+        result = restore_backup(session, payload)
+    except BackupValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    return {
+        "message": "Backup restored successfully. You can now sign in with your existing account.",
+        **result,
+    }
 
 
 @router.post("/login", response_model=TokenResponse)

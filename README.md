@@ -46,6 +46,23 @@ A self-hosted app for you and your friends to run a movie club together. Build a
 4. **Invite club members:**
    Open **Members** and generate single-use invite links for friends.
 
+## Backup & Restore
+
+> **Security note:** Backup files contain sensitive data including password hashes, invites, push subscriptions, and auto-generated server secrets (`SECRET_KEY` and VAPID keys). Store them in a secure location with restricted permissions.
+
+### In-App (Recommended)
+
+- **Export / Restore (existing instance):** Admins can download a versioned JSON backup or upload one to overwrite the database under **Settings → Backup & Restore**.
+- **Disaster recovery (fresh instance):** On a brand-new database before creating any account, click **Restore from Backup (.json)** on the initial `/setup` screen.
+
+### CLI Backup (JSON Format)
+
+Run directly from your `docker-compose.yml` directory to produce the same JSON backup file used by **Settings** and **`/setup`**:
+
+```bash
+docker compose exec -T movienight python -m app.cli.backup > /path/to/backups/movienight-backup-$(date -u +%Y%m%d-%H%M%S).json
+```
+
 ## Running Tests
 
 ```bash

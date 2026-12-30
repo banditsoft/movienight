@@ -26,6 +26,7 @@
 - [ ] Optional: email notification delivery (not yet implemented)
 
 #### Finalisation & Extras (Future)
+- [x] In-app JSON database backup & restore (admin-only export/import in Settings with security warning + one-time DR restore on `/setup`; includes `app_secrets`, atomic transaction, Postgres sequence reset)
 - [x] PWA icons (`frontend/public/manifest.json`, `frontend/public/icons/*`, `apple-touch-icon.png`)
 - [ ] Service worker offline caching / full offline support
 - [ ] Automated frontend tests and CI check job (typecheck, build, `pytest`) before publishing Docker images

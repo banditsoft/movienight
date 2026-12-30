@@ -74,8 +74,35 @@
         </button>
       </form>
 
+      <div class="mt-6 pt-5 border-t border-navy-800 space-y-3">
+        <div class="text-center">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Restoring from a backup?
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Upload a Movie Night JSON backup to restore your accounts and data instead of creating a new admin.
+          </p>
+        </div>
+
+        <label
+          class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-850 hover:bg-navy-800 border border-navy-700 text-slate-200 font-semibold py-2.5 text-sm transition-colors cursor-pointer"
+          :class="{ 'opacity-50 pointer-events-none': submitting || restoring }"
+        >
+          <Upload class="h-4 w-4" />
+          <span>{{ restoring ? 'Restoring backup...' : 'Restore from Backup (.json)' }}</span>
+          <input
+            ref="restoreInput"
+            type="file"
+            accept=".json,application/json"
+            class="sr-only"
+            :disabled="submitting || restoring"
+            @change="handleRestore"
+          />
+        </label>
+      </div>
+
       <p class="mt-6 text-center text-xs text-slate-500">
-        This setup page locks permanently as soon as the first account is created.
+        This setup page locks permanently as soon as the first account is created or a backup is restored.
       </p>
     </div>
   </div>
@@ -84,8 +111,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Clapperboard } from 'lucide-vue-next'
-import { extractApiError } from '@/services/api'
+import { Clapperboard, Upload } from 'lucide-vue-next'
+import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 
@@ -98,6 +125,8 @@ const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const submitting = ref(false)
+const restoring = ref(false)
+const restoreInput = ref<HTMLInputElement | null>(null)
 const error = ref<string | null>(null)
 
 async function submit() {
@@ -120,6 +149,30 @@ async function submit() {
     error.value = extractApiError(err, 'Setup failed')
   } finally {
     submitting.value = false
+  }
+}
+
+async function handleRestore(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  error.value = null
+  restoring.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    const { data } = await api.post<{ total_rows: number }>('/auth/setup/restore', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    auth.hasUsers = true
+    toast.success(`Backup restored (${data.total_rows} records). Please sign in.`)
+    router.replace('/login')
+  } catch (err) {
+    error.value = extractApiError(err, 'Backup restore failed')
+  } finally {
+    restoring.value = false
+    if (restoreInput.value) restoreInput.value.value = ''
   }
 }
 </script>

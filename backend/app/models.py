@@ -177,3 +177,45 @@ class AppSecret(SQLModel, table=True):
     value: str = Field(max_length=2048)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class AppSetting(SQLModel, table=True):
+    """Non-secret runtime club settings configurable by admins."""
+    __tablename__ = "app_settings"
+
+    key: str = Field(primary_key=True, max_length=64)
+    value: str = Field(max_length=255)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class PickerRound(SQLModel, table=True):
+    """A group movie night picker poll/spin round (completed rounds serve as history)."""
+    __tablename__ = "picker_rounds"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    status: str = Field(default="open", index=True, max_length=20)  # open | spinning | completed
+    created_by_user_id: int = Field(foreign_key="users.id", index=True)
+    max_nominations: int = Field(default=1, ge=1, le=5)
+    participants_json: str = Field(default="[]")  # JSON list of {"user_id": int, "ready": bool}
+    winner_movie_id: Optional[int] = Field(default=None, foreign_key="movies.id", index=True)
+    winner_nominated_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    winner_index: Optional[int] = Field(default=None)
+    spin_started_at: Optional[datetime] = Field(default=None)
+    spin_duration_ms: int = Field(default=4500)
+    completed_at: Optional[datetime] = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class PickerNomination(SQLModel, table=True):
+    """A movie nominated by a participant during a group picker round."""
+    __tablename__ = "picker_nominations"
+    __table_args__ = (
+        UniqueConstraint("round_id", "user_id", "movie_id", name="uq_picker_nom_round_user_movie"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    round_id: int = Field(foreign_key="picker_rounds.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    movie_id: int = Field(foreign_key="movies.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)

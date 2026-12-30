@@ -217,3 +217,55 @@ export interface PushStatusResponse {
   configured: boolean
   subscription_count: number
 }
+
+export interface PickerParticipant {
+  user: UserBrief
+  ready: boolean
+  nomination_count: number
+}
+
+export interface PickerNomination {
+  id: number
+  movie: ActivityMovieRef
+  user: UserBrief
+  created_at: string
+}
+
+export interface PickerRound {
+  id: number
+  status: 'open' | 'spinning' | 'completed' | string
+  created_by: UserBrief
+  max_nominations: number
+  participants: PickerParticipant[]
+  nominations: PickerNomination[]
+  winner_movie: ActivityMovieRef | null
+  winner_nominated_by: UserBrief | null
+  winner_index: number | null
+  spin_started_at: string | null
+  spin_duration_ms: number
+  completed_at: string | null
+  created_at: string
+}
+
+export interface PickerHistoryEntry {
+  id: number
+  movie: ActivityMovieRef
+  nominated_by: UserBrief | null
+  participant_count: number
+  nomination_count: number
+  picked_at: string
+}
+
+export interface PickerStateResponse {
+  active_round: PickerRound | null
+  last_completed_round: PickerRound | null
+  history: PickerHistoryEntry[]
+  max_nominations: number
+  online_count: number
+  can_start_poll: boolean
+  server_time: string
+}
+
+export interface PickerSettingsResponse {
+  max_nominations: number
+}

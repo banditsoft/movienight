@@ -178,7 +178,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, Clapperboard, Home, LogOut, Menu, Settings, Users, X } from 'lucide-vue-next'
+import { Bell, Clapperboard, Dices, Home, LogOut, Menu, Settings, Users, X } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigStore } from '@/stores/config'
@@ -197,6 +197,7 @@ let pollTimer: number | null = null
 
 const navItems = [
   { to: '/movies', label: 'Movies', match: '/movies', icon: Home },
+  { to: '/picker', label: 'Picker', match: '/picker', icon: Dices },
   { to: '/members', label: 'Members', match: '/members', icon: Users },
   {
     to: '/notifications',

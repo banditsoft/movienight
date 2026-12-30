@@ -30,4 +30,4 @@
 - [x] PWA icons (`frontend/public/manifest.json`, `frontend/public/icons/*`, `apple-touch-icon.png`)
 - [ ] Service worker offline caching / full offline support
 - [ ] Automated frontend tests and CI check job (typecheck, build, `pytest`) before publishing Docker images
-- [ ] Optional movie picker / spinning wheel and rating stats
+- [x] Movie Night Picker (`/picker`, Alembic `005_movie_picker`, realtime WebSocket nomination poll with explicit join, ready auto-spin, persistent last group winner & history, solo quick spin mode, admin max-nominations setting & history cleanup)

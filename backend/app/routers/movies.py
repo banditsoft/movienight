@@ -9,7 +9,18 @@ from sqlmodel import Session, delete, select
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.security import get_current_user
-from app.models import Movie, Notification, Rating, Review, SkipLog, User, WatchStatus, utcnow
+from app.models import (
+    Movie,
+    Notification,
+    PickerNomination,
+    PickerRound,
+    Rating,
+    Review,
+    SkipLog,
+    User,
+    WatchStatus,
+    utcnow,
+)
 from app.schemas import (
     MovieCounts,
     MovieCreate,
@@ -376,8 +387,14 @@ def delete_movie(
     if movie.added_by_user_id != current_user.id and not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Only the member who added this movie or an admin can delete it")
 
-    for model in (WatchStatus, Rating, Review, SkipLog, Notification):
+    for model in (WatchStatus, Rating, Review, SkipLog, Notification, PickerNomination):
         session.exec(delete(model).where(model.movie_id == movie_id))
+    rounds_with_winner = session.exec(
+        select(PickerRound).where(PickerRound.winner_movie_id == movie_id)
+    ).all()
+    for rnd in rounds_with_winner:
+        rnd.winner_movie_id = None
+        session.add(rnd)
     session.delete(movie)
     session.commit()
 

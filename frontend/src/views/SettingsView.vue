@@ -303,20 +303,74 @@
         </div>
       </div>
     </section>
+
+    <!-- Admin: Movie Night Picker Settings -->
+    <section
+      v-if="auth.isAdmin"
+      class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5"
+    >
+      <div>
+        <h2 class="text-lg font-bold text-white">Movie Night Picker (Admin)</h2>
+        <p class="text-xs text-slate-400">
+          Configure how many movies each member can nominate per group poll and manage pick history.
+        </p>
+      </div>
+
+      <form class="flex flex-col sm:flex-row sm:items-end gap-3" @submit.prevent="savePickerSettings">
+        <div class="max-w-xs flex-1">
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">
+            Max nominations per user (1–5)
+          </label>
+          <select
+            v-model.number="pickerMaxNominations"
+            class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+          >
+            <option v-for="n in 5" :key="n" :value="n">
+              {{ n }} movie{{ n === 1 ? '' : 's' }} per user
+            </option>
+          </select>
+        </div>
+        <button
+          type="submit"
+          :disabled="savingPickerSettings"
+          class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+        >
+          {{ savingPickerSettings ? 'Saving...' : 'Save Picker Setting' }}
+        </button>
+      </form>
+
+      <div class="pt-4 border-t border-navy-700/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="text-sm font-medium text-slate-200">Clear Group Pick History</div>
+          <div class="text-xs text-slate-400">
+            Removes all past group picker results. Does not affect an active open poll.
+          </div>
+        </div>
+        <button
+          type="button"
+          :disabled="clearingPickerHistory"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-semibold disabled:opacity-50"
+          @click="clearPickerHistory"
+        >
+          <Trash2 class="h-4 w-4" />
+          {{ clearingPickerHistory ? 'Clearing...' : 'Clear All History' }}
+        </button>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { AlertTriangle, Download, Monitor, Moon, Sun, Upload } from 'lucide-vue-next'
+import { AlertTriangle, Download, Monitor, Moon, Sun, Trash2, Upload } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useMembersStore } from '@/stores/members'
 import { ACCENT_OPTIONS, useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
-import type { PushStatusResponse, User, UserSettings } from '@/types'
+import type { PickerSettingsResponse, PushStatusResponse, User, UserSettings } from '@/types'
 import { AVATAR_COLORS } from '@/utils/avatar'
 import {
   getExistingPushSubscription,
@@ -368,6 +422,10 @@ const pushBrowserSupported = isPushSupported()
 const pushSubscribed = ref(false)
 const pushBusy = ref(false)
 
+const pickerMaxNominations = ref(1)
+const savingPickerSettings = ref(false)
+const clearingPickerHistory = ref(false)
+
 const preferenceItems: { key: keyof UserSettings; title: string; desc: string }[] = [
   { key: 'notification_new_movies', title: 'New movies added', desc: 'Alert when a member adds a movie to the list.' },
   { key: 'notification_new_ratings', title: 'New ratings', desc: 'Alert when someone rates a movie you have rated.' },
@@ -392,6 +450,43 @@ async function loadSettings() {
   if (pushBrowserSupported) {
     const existing = await getExistingPushSubscription()
     pushSubscribed.value = Boolean(existing)
+  }
+
+  if (auth.isAdmin) {
+    try {
+      const { data } = await api.get<PickerSettingsResponse>('/picker/settings')
+      pickerMaxNominations.value = data.max_nominations
+    } catch {
+      // Keep default
+    }
+  }
+}
+
+async function savePickerSettings() {
+  savingPickerSettings.value = true
+  try {
+    const { data } = await api.put<PickerSettingsResponse>('/picker/settings', {
+      max_nominations: pickerMaxNominations.value,
+    })
+    pickerMaxNominations.value = data.max_nominations
+    toast.success('Picker settings saved')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to save picker settings'))
+  } finally {
+    savingPickerSettings.value = false
+  }
+}
+
+async function clearPickerHistory() {
+  if (!window.confirm('Clear all group pick history? This cannot be undone.')) return
+  clearingPickerHistory.value = true
+  try {
+    await api.delete('/picker/history')
+    toast.success('Group pick history cleared')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to clear picker history'))
+  } finally {
+    clearingPickerHistory.value = false
   }
 }
 

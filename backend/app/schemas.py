@@ -439,4 +439,72 @@ class PushStatusResponse(BaseModel):
     subscription_count: int
 
 
+# ---------------------------------------------------------------------------
+# Movie Night Picker Schemas
+# ---------------------------------------------------------------------------
+
+class PickerSettingsResponse(BaseModel):
+    max_nominations: int = Field(ge=1, le=5)
+
+
+class PickerSettingsUpdate(BaseModel):
+    max_nominations: int = Field(ge=1, le=5)
+
+
+class PickerParticipantOut(BaseModel):
+    user: UserBrief
+    ready: bool = False
+    nomination_count: int = 0
+
+
+class PickerNominationOut(BaseModel):
+    id: int
+    movie: ActivityMovieRef
+    user: UserBrief
+    created_at: datetime
+
+
+class PickerRoundOut(BaseModel):
+    id: int
+    status: str  # open | spinning | completed
+    created_by: UserBrief
+    max_nominations: int
+    participants: List[PickerParticipantOut] = Field(default_factory=list)
+    nominations: List[PickerNominationOut] = Field(default_factory=list)
+    winner_movie: Optional[ActivityMovieRef] = None
+    winner_nominated_by: Optional[UserBrief] = None
+    winner_index: Optional[int] = None
+    spin_started_at: Optional[datetime] = None
+    spin_duration_ms: int = 4500
+    completed_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class PickerHistoryEntry(BaseModel):
+    id: int
+    movie: ActivityMovieRef
+    nominated_by: Optional[UserBrief] = None
+    participant_count: int = 0
+    nomination_count: int = 0
+    picked_at: datetime
+
+
+class PickerStateResponse(BaseModel):
+    active_round: Optional[PickerRoundOut] = None
+    last_completed_round: Optional[PickerRoundOut] = None
+    history: List[PickerHistoryEntry] = Field(default_factory=list)
+    max_nominations: int = 1
+    online_count: int = 0
+    can_start_poll: bool = False
+    server_time: datetime
+
+
+class PickerNominateRequest(BaseModel):
+    movie_id: int
+
+
+class PickerReadyRequest(BaseModel):
+    ready: bool
+
+
 TokenResponse.model_rebuild()

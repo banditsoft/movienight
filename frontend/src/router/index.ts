@@ -44,6 +44,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MovieDetailView.vue'),
       },
       {
+        path: 'picker',
+        name: 'Picker',
+        component: () => import('@/views/PickerView.vue'),
+      },
+      {
         path: 'members',
         name: 'Members',
         component: () => import('@/views/MembersView.vue'),

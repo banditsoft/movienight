@@ -10,10 +10,13 @@ from sqlmodel import Session, SQLModel, select
 
 from app.models import (
     AppSecret,
+    AppSetting,
     Invite,
     Movie,
     Notification,
     PasswordResetToken,
+    PickerNomination,
+    PickerRound,
     PushSubscription,
     Rating,
     Review,
@@ -44,6 +47,9 @@ BACKUP_MODELS: List[Type[SQLModel]] = [
     Notification,
     PushSubscription,
     AppSecret,
+    AppSetting,
+    PickerRound,
+    PickerNomination,
 ]
 
 _MODELS_BY_NAME: Dict[str, Type[SQLModel]] = {

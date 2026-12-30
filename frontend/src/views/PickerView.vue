@@ -573,6 +573,7 @@ let ws: WebSocket | null = null
 let reconnectTimer: number | null = null
 let pingTimer: number | null = null
 let finalizeTimer: number | null = null
+let fallbackPollTimer: number | null = null
 let unmounted = false
 
 // Wheel trigger tracking for group spin
@@ -739,6 +740,7 @@ function connectWebSocket() {
 
   ws.onopen = () => {
     wsConnected.value = true
+    void fetchState()
     if (pingTimer) window.clearInterval(pingTimer)
     pingTimer = window.setInterval(() => {
       if (ws?.readyState === WebSocket.OPEN) ws.send('ping')
@@ -828,17 +830,37 @@ function quickSoloPick() {
   soloWinner.value = pool[idx]
 }
 
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void fetchState()
+    if (!wsConnected.value && (!ws || ws.readyState === WebSocket.CLOSED)) {
+      connectWebSocket()
+    }
+  }
+}
+
 onMounted(() => {
   void fetchState()
   void loadCatalog()
   connectWebSocket()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  // Fallback polling: every 1.5s when WebSocket is disconnected, and every 2s while an
+  // open poll is active so a silently dropped proxy/mobile socket never leaves a user stuck.
+  fallbackPollTimer = window.setInterval(() => {
+    if (document.visibilityState !== 'visible') return
+    if (!wsConnected.value || activeRound.value?.status === 'open') {
+      void fetchState()
+    }
+  }, 1500)
 })
 
 onUnmounted(() => {
   unmounted = true
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   if (reconnectTimer) window.clearTimeout(reconnectTimer)
   if (pingTimer) window.clearInterval(pingTimer)
   if (finalizeTimer) window.clearTimeout(finalizeTimer)
+  if (fallbackPollTimer) window.clearInterval(fallbackPollTimer)
   if (soloSpinTimer) window.clearTimeout(soloSpinTimer)
   ws?.close()
 })

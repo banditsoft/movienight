@@ -62,17 +62,33 @@
         <g v-else-if="items.length === 1">
           <circle cx="180" cy="180" r="168" :fill="sliceColor(0)" />
           <image
-            v-if="items[0].posterUrl"
-            :href="items[0].posterUrl"
+            v-if="hasPoster(items[0])"
+            :href="items[0].posterUrl || ''"
             x="12"
             y="12"
             width="336"
             height="336"
             preserveAspectRatio="xMidYMid slice"
             clip-path="url(#wheelCircleClip)"
+            @error="markPosterFailed(items[0].key)"
           />
+          <g
+            v-else
+            transform="translate(152, 134) scale(2.3)"
+            fill="none"
+            stroke="#ffffff"
+            stroke-opacity="0.22"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
+            <path d="m6.2 5.3 3.1 3.9" />
+            <path d="m12.4 3.4 3.1 4" />
+            <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+          </g>
           <circle
-            v-if="items[0].posterUrl"
+            v-if="hasPoster(items[0])"
             cx="180"
             cy="180"
             r="168"
@@ -100,17 +116,33 @@
               :fill="sliceColor(idx)"
             />
             <image
-              v-if="item.posterUrl"
-              :href="item.posterUrl"
+              v-if="hasPoster(item)"
+              :href="item.posterUrl || ''"
               :x="posterBox(idx, items.length).x"
               :y="posterBox(idx, items.length).y"
               :width="posterBox(idx, items.length).size"
               :height="posterBox(idx, items.length).size"
               preserveAspectRatio="xMidYMid slice"
               :clip-path="`url(#${sliceClipId(idx)})`"
+              @error="markPosterFailed(item.key)"
             />
+            <g
+              v-else-if="items.length <= 12"
+              :transform="clapperTransform(idx, items.length)"
+              fill="none"
+              stroke="#ffffff"
+              stroke-opacity="0.22"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
+              <path d="m6.2 5.3 3.1 3.9" />
+              <path d="m12.4 3.4 3.1 4" />
+              <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+            </g>
             <path
-              v-if="item.posterUrl"
+              v-if="hasPoster(item)"
               :d="slicePath(idx, items.length)"
               fill="#0f172a"
               fill-opacity="0.38"
@@ -191,6 +223,26 @@ const uid = Math.random().toString(36).slice(2, 8)
 const rotation = ref(0)
 const isAnimating = ref(false)
 const activeDuration = ref(props.durationMs)
+const failedPosters = ref<Set<string | number>>(new Set())
+
+function hasPoster(item: WheelSliceItem): boolean {
+  return Boolean(item.posterUrl) && !failedPosters.value.has(item.key)
+}
+
+function markPosterFailed(key: string | number) {
+  const next = new Set(failedPosters.value)
+  next.add(key)
+  failedPosters.value = next
+}
+
+function clapperTransform(index: number, total: number): string {
+  const midAngle = (index + 0.5) * (360 / total)
+  const dist = total <= 4 ? 105 : 108
+  const scale = total <= 4 ? 1.8 : total <= 8 ? 1.35 : 1.0
+  const pt = polarToCartesian(midAngle, dist)
+  const offset = 12 * scale
+  return `translate(${(pt.x - offset).toFixed(2)}, ${(pt.y - offset).toFixed(2)}) scale(${scale})`
+}
 
 function sliceClipId(idx: number): string {
   return `wheel-slice-${uid}-${idx}`

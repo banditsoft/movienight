@@ -5,7 +5,7 @@
 
 ### Current Status
 - Core application (auth, first-run `/setup`, invite-only registration, shared movie list, TMDB search/import with manual fallback, independent watch status with auto-mark-watched on rating, 1–10 blind ratings, 140-char reviews, skip logs, member profiles, theme/accent settings, `/api/config` branding) is complete and deployed on a public test server.
-- Images are published to `ghcr.io/banditsoft/movienight:latest` via GitHub Actions on pushes to `main` and `v*` tags.
+- Images are published to `ghcr.io/banditsoft/movienight:latest` via GitHub Actions on pushes to `main` and `v*` tags (and `:beta` on pushes to the `beta` branch).
 - Primary UI reference: `docs/design/concept.png`.
 
 ### Remaining To-Do
@@ -14,21 +14,20 @@
 - [ ] Verify full end-to-end flows on the public test server (including TMDB import if `TMDB_API_KEY` is set)
 - [x] Remove unused `frontend/src/stores/user.ts` and stale `frontend/src/README.md`
 - [ ] Add UI for editing movie metadata (`PUT /api/movies/{id}` already exists on backend; low priority)
-- [x] Add basic admin user management (enable/disable user, single-use 24h password reset links)
+- [x] Add basic admin user management (enable/disable user, promote/demote admin role, single-use 24h password reset links)
 - [ ] Clean up local ignored artifacts (`movienight.tar`, `data/db/`) when no longer needed
 
 #### Notifications (Stage 6)
 - [x] In-app notifications (`notifications` table, Alembic `003_notifications`, `/notifications` view, sidebar/mobile unread badges, triggers wired to `user_settings` toggles; blind-rating safe)
 - [x] Optional PWA Web Push support (`push_subscriptions` table, VAPID env overrides, `pywebpush`, `/sw.js` service worker, Settings enable/disable/test controls)
-- [x] Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`, Alembic `004_app_secrets`) when `.env` overrides are blank
+- [x] Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`, Alembic `004_app_secrets`) when `.env` overrides are blank (lifespan startup hook uses `get_engine()`)
 - [x] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `beta` branch end-to-end
 - [x] Verified in-app and Web Push notifications end-to-end on mobile and desktop (with auto-generated VAPID keys)
 - [ ] Optional: email notification delivery (not yet implemented)
 
 #### Finalisation & Extras (Future)
-- [x] In-app JSON database backup & restore (admin-only export/import in Settings with security warning + one-time DR restore on `/setup`; includes `app_secrets`, atomic transaction, Postgres sequence reset)
+- [x] JSON database backup & restore (admin-only export/import in Settings with security warning, one-time DR restore on `/setup`, `python -m app.cli.backup` CLI hook, and `README.md` docs; includes `app_secrets`, atomic transaction, Postgres sequence reset)
 - [x] PWA icons (`frontend/public/manifest.json`, `frontend/public/icons/*`, `apple-touch-icon.png`)
 - [ ] Service worker offline caching / full offline support
 - [ ] Automated frontend tests and CI check job (typecheck, build, `pytest`) before publishing Docker images
-- [ ] Production backup & restore documentation (`pg_dump` / `pg_restore` for `movienight_db_data`)
 - [ ] Optional movie picker / spinning wheel and rating stats

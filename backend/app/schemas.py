@@ -359,6 +359,10 @@ class MemberStatusUpdateRequest(BaseModel):
     is_active: bool
 
 
+class MemberRoleUpdateRequest(BaseModel):
+    is_admin: bool
+
+
 class PasswordResetLinkOut(BaseModel):
     token: str
     reset_url: str

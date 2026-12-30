@@ -1,10 +1,13 @@
 # Movie Night
 
+> **Status: Beta** — This project is actively being developed and tested. Core features are working, though breaking changes and rough edges may still occur.
+
 A private, self-hosted app for you and your friends to run a movie club together. Build a shared watchlist, keep track of what you've seen, leave quick ratings and short reviews without spoiling anyone else's opinion, and easily keep track of what to watch next.
 
 ## Core Features
 
 - **Private & invite-only:** Keep your club just for friends with simple one-time invite links.
+- **Simple admin tools:** Enable or disable member accounts, grant or remove admin access, and generate single-use 24-hour password reset links from the **Members** page.
 - **Shared movie list:** Search for movies online to automatically pull in posters and details (or add them yourself), filter by watched or unwatched, and search by title, genre, year, or who added it.
 - **Your own watch history:** Mark movies as watched or unwatched anytime — it only updates your list, not anyone else's.
 - **Spoiler-free ratings:** Rate movies from 1 to 10 without seeing everyone else's scores or the group average until you've rated it yourself.
@@ -46,7 +49,7 @@ A private, self-hosted app for you and your friends to run a movie club together
 ## Running Tests
 
 ```bash
-docker compose exec movienight pytest
+docker compose run --rm -v "$(pwd)/backend/tests:/app/tests:ro" movienight pytest
 ```
 
 Frontend typecheck & build check:
@@ -58,7 +61,7 @@ cd frontend && npm run typecheck && npm run build
 
 - Port `3001` is mapped by default (`${PORT:-3001}:8000`) because port `3000` is reserved on the host. When placing behind a reverse proxy (e.g., Nginx Proxy Manager), point it to `http://<server-ip>:<PORT>`.
 - Database data is stored in the Docker named volume `movienight_db_data` (not inside the repo).
-- FastAPI serves both `/api/*` and the compiled Vue SPA from the single `movienight` container, with basic security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and in-memory rate limiting (20 req / 60s per IP on login, register, setup, and invite validation).
+- FastAPI serves both `/api/*` and the compiled Vue SPA from the single `movienight` container, with basic security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and in-memory rate limiting (20 req / 60s per IP on login, register, setup, password reset, and invite validation).
 - Stage 6–7 items (notification delivery, Groups/Events/RSVP, PWA service worker, spinning wheel) are deferred; see `REQUIREMENTS.md` for details.
 
 ## Tech Stack

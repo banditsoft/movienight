@@ -290,4 +290,18 @@ def test_admin_enable_disable_and_password_reset(client: TestClient, admin_user:
     assert done.json()["access_token"]
     assert client.get(f"/api/auth/reset-password/validate/{new_token}").json()["valid"] is False
     assert client.post("/api/auth/login", json={"email": "jess@example.com", "password": "memberpass123"}).status_code == 401
-    login_headers(client, "jess@example.com", "tempPassword99")
+    jess_new_headers = login_headers(client, "jess@example.com", "tempPassword99")
+
+    # Promote / demote admin role
+    assert client.put(f"/api/members/{admin_user.id}/role", json={"is_admin": False}, headers=jess_new_headers).status_code == 403
+    assert client.put(f"/api/members/{admin_user.id}/role", json={"is_admin": False}, headers=alex).status_code == 400
+
+    prom = client.put(f"/api/members/{jess_id}/role", json={"is_admin": True}, headers=alex)
+    assert prom.status_code == 200
+    assert prom.json()["is_admin"] is True
+    assert client.get("/api/invites", headers=jess_new_headers).status_code == 200
+
+    dem = client.put(f"/api/members/{jess_id}/role", json={"is_admin": False}, headers=alex)
+    assert dem.status_code == 200
+    assert dem.json()["is_admin"] is False
+    assert client.get("/api/invites", headers=jess_new_headers).status_code == 403

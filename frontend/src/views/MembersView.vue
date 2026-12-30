@@ -71,7 +71,7 @@
       <div>
         <h2 class="text-xl font-bold text-white">Manage Members</h2>
         <p class="text-xs text-slate-400 mt-0.5">
-          Enable or disable member accounts and reset forgotten passwords.
+          Enable or disable member accounts, manage admin access, and generate password reset links.
         </p>
       </div>
 
@@ -80,6 +80,7 @@
           <thead class="bg-navy-800/70 text-xs text-slate-300">
             <tr>
               <th class="px-4 py-2.5">Member</th>
+              <th class="px-4 py-2.5">Role</th>
               <th class="px-4 py-2.5">Status</th>
               <th class="px-4 py-2.5 text-right">Actions</th>
             </tr>
@@ -96,6 +97,20 @@
               </td>
               <td class="px-4 py-3">
                 <span
+                  v-if="member.is_admin"
+                  class="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-500 text-xs font-medium"
+                >
+                  Admin
+                </span>
+                <span
+                  v-else
+                  class="px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-300 text-xs font-medium"
+                >
+                  Member
+                </span>
+              </td>
+              <td class="px-4 py-3">
+                <span
                   v-if="member.is_active"
                   class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-medium"
                 >
@@ -109,6 +124,16 @@
                 </span>
               </td>
               <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
+                <button
+                  v-if="member.id !== auth.user?.id"
+                  type="button"
+                  :disabled="togglingRoleMemberId === member.id"
+                  class="text-xs font-medium hover:underline disabled:opacity-50"
+                  :class="member.is_admin ? 'text-amber-300' : 'text-indigo-300'"
+                  @click="toggleMemberRole(member)"
+                >
+                  {{ member.is_admin ? 'Remove Admin' : 'Make Admin' }}
+                </button>
                 <button
                   type="button"
                   :disabled="resettingMemberId === member.id"
@@ -281,8 +306,29 @@ const invites = ref<Invite[]>([])
 const inviteEmail = ref('')
 const creatingInvite = ref(false)
 const togglingMemberId = ref<number | null>(null)
+const togglingRoleMemberId = ref<number | null>(null)
 const resettingMemberId = ref<number | null>(null)
 const resetLinkModal = ref<{ memberName: string; url: string; expiresAt: string } | null>(null)
+
+async function toggleMemberRole(member: Member) {
+  const nextAdmin = !member.is_admin
+  const prompt = nextAdmin
+    ? `Give "${member.display_name}" admin access?`
+    : `Remove admin access from "${member.display_name}"?`
+  if (!window.confirm(prompt)) {
+    return
+  }
+  togglingRoleMemberId.value = member.id
+  try {
+    await api.put(`/members/${member.id}/role`, { is_admin: nextAdmin })
+    member.is_admin = nextAdmin
+    toast.success(`${member.display_name} is now ${nextAdmin ? 'an admin' : 'a regular member'}`)
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to update member role'))
+  } finally {
+    togglingRoleMemberId.value = null
+  }
+}
 
 async function toggleMemberStatus(member: Member) {
   const nextActive = !member.is_active

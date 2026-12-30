@@ -14,7 +14,7 @@
 - [ ] Verify full end-to-end flows on the public test server (including TMDB import if `TMDB_API_KEY` is set)
 - [x] Remove unused `frontend/src/stores/user.ts` and stale `frontend/src/README.md`
 - [ ] Add UI for editing movie metadata (`PUT /api/movies/{id}` already exists on backend; low priority)
-- [x] Add basic admin user management (enable/disable user, admin password reset)
+- [x] Add basic admin user management (enable/disable user, single-use 24h password reset links)
 - [ ] Clean up local ignored artifacts (`movienight.tar`, `data/db/`) when no longer needed
 
 #### Notifications (Future)

@@ -19,6 +19,7 @@ from app.schemas import (
     ActivityWatchedItem,
     MemberOut,
     MemberProfileResponse,
+    MemberRoleUpdateRequest,
     MemberStatusUpdateRequest,
     PasswordChangeRequest,
     PasswordResetLinkOut,
@@ -208,6 +209,37 @@ def set_member_status(
         raise HTTPException(status_code=400, detail="You cannot disable your own account")
 
     target.is_active = payload.is_active
+    target.updated_at = utcnow()
+    session.add(target)
+    session.commit()
+    session.refresh(target)
+    return UserOut(
+        id=target.id,  # type: ignore[arg-type]
+        email=target.email,
+        display_name=target.display_name,
+        avatar_color=target.avatar_color,
+        is_active=target.is_active,
+        is_admin=target.is_admin,
+        is_online=is_user_online(target.last_seen_at),
+        last_seen_at=target.last_seen_at,
+        created_at=target.created_at,
+    )
+
+
+@router.put("/members/{user_id}/role", response_model=UserOut)
+def set_member_role(
+    user_id: int,
+    payload: MemberRoleUpdateRequest,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    target = session.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Member not found")
+    if target.id == admin.id and not payload.is_admin:
+        raise HTTPException(status_code=400, detail="You cannot remove your own admin role")
+
+    target.is_admin = payload.is_admin
     target.updated_at = utcnow()
     session.add(target)
     session.commit()

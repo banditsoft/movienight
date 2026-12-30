@@ -247,6 +247,7 @@ Database models for all entities:
 - `users` (id, email, display_name, password_hash, avatar_color, is_active, is_admin, last_seen_at, created_at, updated_at)
 - `user_settings` (id, user_id, notification_new_movies, notification_new_ratings, notification_new_reviews, updated_at)
 - `invites` (id, token, email, invited_by_user_id, expires_at, used_at, used_by_user_id, created_at)
+- `password_reset_tokens` (id, token, user_id, expires_at, used_at, created_at)
 - `movies` (id, title, original_title, release_year, release_date, overview, poster_url, backdrop_url, genres, runtime, tmdb_id, imdb_id, tmdb_rating, added_by_user_id, created_at, updated_at)
 
 ### Relationship & Activity Tables
@@ -275,6 +276,8 @@ Backend RESTful API specifications:
 - `GET /api/invites/validate/{token}`
 - `GET / POST /api/invites` (admin only)
 - `DELETE /api/invites/{id}` (admin only)
+- `GET /api/auth/reset-password/validate/{token}`
+- `POST /api/auth/reset-password` (sets new password via single-use 24h token and signs user in)
 
 ### Movie & Activity Endpoints
 - `GET /api/health`, `GET /api/config` (public branding: `sidebar_heading`, `movie_list_heading`, `sidebar_logo_url`)
@@ -285,7 +288,10 @@ Backend RESTful API specifications:
 - `GET / PUT / DELETE /api/movies/{id}/ratings` (1–10 blind-rating enforcement; `PUT` defaults to `mark_watched: true`)
 - `GET / POST /api/movies/{id}/reviews`, `PUT / DELETE /api/reviews/{id}` (max 140 chars)
 - `GET / POST / DELETE /api/movies/{id}/skips`
-- `GET /api/members`, `GET /api/members/{id}` (blind-locks unrated movie scores)
+- `GET /api/members`, `GET /api/members/{id}` (blind-locks unrated movie scores; admins also see disabled members)
+- `PUT /api/members/{id}/status` (admin only; enable/disable account, self-disable blocked)
+- `PUT /api/members/{id}/role` (admin only; promote/demote admin role, self-demote blocked)
+- `POST /api/members/{id}/reset-password` (admin only; generates single-use 24h reset link and invalidates prior unused links)
 - `PUT /api/profile`, `PUT /api/profile/password`, `GET / PUT /api/profile/settings`
 
 > Interactive OpenAPI docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) are enabled only when `DEBUG=true`.
@@ -349,7 +355,7 @@ Application security measures:
 - Startup guard refusing weak or placeholder `SECRET_KEY` values when `DEBUG=false`
 - SQL injection prevention (parameterized queries via SQLModel/SQLAlchemy)
 - Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`)
-- In-memory rate limiting (20 requests / 60s window per IP) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, and `/api/invites/validate/*` (uses `X-Forwarded-For` when present; assumes deployment behind a trusted reverse proxy)
+- In-memory rate limiting (20 requests / 60s window per IP) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, `/api/auth/reset-password*`, and `/api/invites/validate/*` (uses `X-Forwarded-For` when present; assumes deployment behind a trusted reverse proxy)
 - CSRF mitigation via bearer JWT in the `Authorization` header rather than ambient cookies
 
 ### Access Control

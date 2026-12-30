@@ -12,9 +12,6 @@
       <div class="w-full h-full will-change-transform" :style="wheelStyle">
         <svg viewBox="0 0 360 360" class="w-full h-full">
         <defs>
-          <filter id="wheelShadow" x="-10%" y="-10%" width="120%" height="120%">
-            <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#000" flood-opacity="0.35" />
-          </filter>
           <clipPath id="wheelCircleClip">
             <circle cx="180" cy="180" r="168" />
           </clipPath>
@@ -80,7 +77,7 @@
               <path d="m12.4 3.4 3.1 4" />
               <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
             </g>
-            <g :transform="labelPillTransform(0, 1)">
+            <g :transform="`translate(${CX}, 112)`">
               <rect
                 :x="-pillWidth(truncateLabel(items[0].label, 22)) / 2"
                 y="-13"
@@ -229,7 +226,6 @@ const CX = 180
 const CY = 180
 const R = 168
 
-const uid = Math.random().toString(36).slice(2, 8)
 const rotation = ref(0)
 const failedPosters = ref<Set<string | number>>(new Set())
 let rafId: number | null = null
@@ -284,8 +280,6 @@ function canonicalLabelY(total: number): number {
   return CY - 126
 }
 
-const sliceAngle = computed(() => (props.items.length > 0 ? 360 / props.items.length : 360))
-
 const labelFontSize = computed(() => {
   const n = props.items.length
   if (n <= 4) return 13
@@ -300,14 +294,6 @@ const labelYOffset = computed(() => (props.items.length <= 4 ? 4.5 : 3.5))
 function pillWidth(label: string): number {
   const charW = labelFontSize.value * 0.62
   return Math.min(126, Math.max(44, Math.round(label.length * charW + 14)))
-}
-
-function labelPillTransform(index: number, total: number): string {
-  if (total === 1) return `translate(${CX}, 112)`
-  const midAngle = (index + 0.5) * (360 / total)
-  const dist = total <= 4 ? 98 : total <= 8 ? 104 : 112
-  const pt = polarToCartesian(midAngle, dist)
-  return `translate(${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`
 }
 
 const maxChars = computed(() => {
@@ -333,20 +319,6 @@ function polarToCartesian(angleDeg: number, radius: number) {
     x: CX + radius * Math.cos(rad),
     y: CY + radius * Math.sin(rad),
   }
-}
-
-function slicePath(index: number, total: number): string {
-  const startAngle = index * (360 / total)
-  const endAngle = (index + 1) * (360 / total)
-  const start = polarToCartesian(startAngle, R)
-  const end = polarToCartesian(endAngle, R)
-  const largeArc = endAngle - startAngle > 180 ? 1 : 0
-  return `M ${CX} ${CY} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`
-}
-
-function labelTransform(index: number, total: number): string {
-  const midAngle = (index + 0.5) * (360 / total) - 90
-  return `rotate(${midAngle.toFixed(2)} ${CX} ${CY})`
 }
 
 function computeTargetRotation(targetIdx: number, baseRot: number, extraTurns = 6): number {

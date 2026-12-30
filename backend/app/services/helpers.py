@@ -1,10 +1,10 @@
 """Shared helpers for user avatar colors, presence, and movie serialization."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import json
 from typing import List, Optional
 
 from app.core.config import get_settings
-from app.models import Movie, User, utcnow
+from app.models import User, utcnow
 from app.schemas import UserBrief
 
 AVATAR_PALETTE = [

@@ -4,7 +4,6 @@ from typing import Dict
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlmodel import Session, delete, func, select
 
-from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.security import get_current_user
 from app.models import Notification, PushSubscription, User, utcnow

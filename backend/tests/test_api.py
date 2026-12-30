@@ -229,3 +229,65 @@ def test_profile_and_settings_update(client: TestClient, admin_user: User):
     )
     assert pw.status_code == 200
     login_headers(client, "admin@movienight.local", "newpassword123")
+
+
+def test_admin_enable_disable_and_password_reset(client: TestClient, admin_user: User):
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    jess_data = _create_member(client, alex, "jess@example.com", "Jess")
+    jess_id = jess_data["user"]["id"]
+    jess_headers = jess_data["headers"]
+
+    # Non-admin cannot disable or generate reset links
+    assert client.put(f"/api/members/{admin_user.id}/status", json={"is_active": False}, headers=jess_headers).status_code == 403
+    assert client.post(f"/api/members/{admin_user.id}/reset-password", headers=jess_headers).status_code == 403
+
+    # Admin cannot disable self
+    assert client.put(f"/api/members/{admin_user.id}/status", json={"is_active": False}, headers=alex).status_code == 400
+
+    # Admin disables Jess -> Jess loses access and cannot log in
+    dis = client.put(f"/api/members/{jess_id}/status", json={"is_active": False}, headers=alex)
+    assert dis.status_code == 200
+    assert dis.json()["is_active"] is False
+
+    assert client.get("/api/movies", headers=jess_headers).status_code == 403
+    assert client.post("/api/auth/login", json={"email": "jess@example.com", "password": "memberpass123"}).status_code == 403
+
+    # Admin still sees disabled member in /api/members and can view profile
+    members_for_admin = client.get("/api/members", headers=alex).json()
+    jess_entry = next((m for m in members_for_admin if m["id"] == jess_id), None)
+    assert jess_entry is not None
+    assert jess_entry["is_active"] is False
+    assert client.get(f"/api/members/{jess_id}", headers=alex).status_code == 200
+
+    # Admin re-enables Jess -> Jess can sign in again
+    enb = client.put(f"/api/members/{jess_id}/status", json={"is_active": True}, headers=alex)
+    assert enb.status_code == 200
+    assert enb.json()["is_active"] is True
+    login_headers(client, "jess@example.com", "memberpass123")
+
+    # Admin generates reset link -> generating a second invalidates the first
+    rst1 = client.post(f"/api/members/{jess_id}/reset-password", headers=alex)
+    assert rst1.status_code == 200, rst1.text
+    old_token = rst1.json()["token"]
+
+    rst2 = client.post(f"/api/members/{jess_id}/reset-password", headers=alex)
+    assert rst2.status_code == 200, rst2.text
+    new_token = rst2.json()["token"]
+    assert "/reset-password?token=" in rst2.json()["reset_url"]
+
+    assert client.get(f"/api/auth/reset-password/validate/{old_token}").json()["valid"] is False
+    val = client.get(f"/api/auth/reset-password/validate/{new_token}")
+    assert val.status_code == 200
+    assert val.json()["valid"] is True
+    assert val.json()["display_name"] == "Jess"
+
+    # Jess completes reset -> old password fails, new password works, token cannot be reused
+    done = client.post(
+        "/api/auth/reset-password",
+        json={"token": new_token, "new_password": "tempPassword99"},
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["access_token"]
+    assert client.get(f"/api/auth/reset-password/validate/{new_token}").json()["valid"] is False
+    assert client.post("/api/auth/login", json={"email": "jess@example.com", "password": "memberpass123"}).status_code == 401
+    login_headers(client, "jess@example.com", "tempPassword99")

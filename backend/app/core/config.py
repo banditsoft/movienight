@@ -37,8 +37,9 @@ class Settings(BaseSettings):
     # Presence threshold (minutes)
     online_window_minutes: int = 5
 
-    # Invites
+    # Invites & password resets
     invite_expire_days: int = 30
+    password_reset_expire_hours: int = 24
 
     @property
     def cors_origin_list(self) -> List[str]:

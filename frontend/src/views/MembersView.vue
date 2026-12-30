@@ -3,7 +3,7 @@
     <div>
       <h1 class="text-3xl font-bold tracking-tight text-white">Members</h1>
       <p class="text-slate-300 mt-1 text-[15px]">
-        {{ membersStore.members.length }} club members · {{ membersStore.onlineCount }} online now
+        {{ membersStore.activeMembers.length }} active club members · {{ membersStore.onlineCount }} online now
       </p>
     </div>
 
@@ -18,12 +18,13 @@
         :key="member.id"
         :to="`/members/${member.id}`"
         class="rounded-2xl bg-navy-850 border border-navy-700/80 p-5 hover:border-brand-500/60 transition-colors block"
+        :class="{ 'opacity-60': !member.is_active }"
       >
         <div class="flex items-center gap-3.5 mb-4">
           <div class="relative">
             <UserAvatar :name="member.display_name" :color="member.avatar_color" size="md" />
             <span
-              v-if="member.is_online"
+              v-if="member.is_active && member.is_online"
               class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-navy-850"
             />
           </div>
@@ -35,6 +36,12 @@
                 class="px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-500 text-[10px] font-semibold uppercase"
               >
                 Admin
+              </span>
+              <span
+                v-if="!member.is_active"
+                class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px] font-semibold uppercase"
+              >
+                Disabled
               </span>
             </div>
             <p v-if="member.email" class="text-xs text-slate-400 truncate">{{ member.email }}</p>
@@ -58,6 +65,75 @@
         </div>
       </router-link>
     </div>
+
+    <!-- Admin User Management -->
+    <section v-if="auth.isAdmin" class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
+      <div>
+        <h2 class="text-xl font-bold text-white">Manage Members</h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Enable or disable member accounts and reset forgotten passwords.
+        </p>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-navy-700/70">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-navy-800/70 text-xs text-slate-300">
+            <tr>
+              <th class="px-4 py-2.5">Member</th>
+              <th class="px-4 py-2.5">Status</th>
+              <th class="px-4 py-2.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="member in membersStore.members"
+              :key="`manage-${member.id}`"
+              class="border-t border-navy-700/60 bg-navy-900/50"
+            >
+              <td class="px-4 py-3">
+                <div class="font-medium text-white">{{ member.display_name }}</div>
+                <div v-if="member.email" class="text-xs text-slate-400">{{ member.email }}</div>
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  v-if="member.is_active"
+                  class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-medium"
+                >
+                  Active
+                </span>
+                <span
+                  v-else
+                  class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 text-xs font-medium"
+                >
+                  Disabled
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
+                <button
+                  type="button"
+                  :disabled="resettingMemberId === member.id"
+                  class="text-xs text-brand-500 hover:underline font-medium disabled:opacity-50"
+                  @click="generateResetLink(member)"
+                >
+                  {{ resettingMemberId === member.id ? 'Generating...' : 'Reset Link' }}
+                </button>
+                <button
+                  v-if="member.id !== auth.user?.id"
+                  type="button"
+                  :disabled="togglingMemberId === member.id"
+                  class="text-xs font-medium hover:underline disabled:opacity-50"
+                  :class="member.is_active ? 'text-rose-400' : 'text-emerald-400'"
+                  @click="toggleMemberStatus(member)"
+                >
+                  {{ member.is_active ? 'Disable' : 'Enable' }}
+                </button>
+                <span v-else class="text-xs text-slate-500">(you)</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- Admin Invite Management -->
     <section v-if="auth.isAdmin" class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
@@ -146,6 +222,44 @@
       </div>
       <p v-else class="text-sm text-slate-400">No invites created yet.</p>
     </section>
+
+    <!-- Reset Link Modal -->
+    <div
+      v-if="resetLinkModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      @click.self="resetLinkModal = null"
+    >
+      <div class="w-full max-w-md rounded-2xl bg-navy-900 border border-navy-700/80 p-6 shadow-2xl space-y-4">
+        <div>
+          <h3 class="text-lg font-bold text-white">Password Reset Link</h3>
+          <p class="text-xs text-slate-400 mt-1">
+            Share this one-time link with <strong class="text-slate-200">{{ resetLinkModal.memberName }}</strong>.
+            It expires {{ formatDate(resetLinkModal.expiresAt) }} and stops working once used.
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-navy-850 border border-navy-700 px-3.5 py-2.5 text-xs text-slate-200 break-all select-all">
+          {{ resetLinkModal.url }}
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:text-white hover:bg-navy-800"
+            @click="resetLinkModal = null"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold"
+            @click="copyLink(resetLinkModal.url, 'Reset link copied!')"
+          >
+            Copy Link
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -156,7 +270,7 @@ import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useMembersStore } from '@/stores/members'
 import { useToastStore } from '@/stores/toast'
-import type { Invite } from '@/types'
+import type { Invite, Member } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 
 const auth = useAuthStore()
@@ -166,6 +280,47 @@ const toast = useToastStore()
 const invites = ref<Invite[]>([])
 const inviteEmail = ref('')
 const creatingInvite = ref(false)
+const togglingMemberId = ref<number | null>(null)
+const resettingMemberId = ref<number | null>(null)
+const resetLinkModal = ref<{ memberName: string; url: string; expiresAt: string } | null>(null)
+
+async function toggleMemberStatus(member: Member) {
+  const nextActive = !member.is_active
+  const action = nextActive ? 'Enable' : 'Disable'
+  if (!nextActive && !window.confirm(`Disable "${member.display_name}"? They will not be able to sign in until re-enabled.`)) {
+    return
+  }
+  togglingMemberId.value = member.id
+  try {
+    await api.put(`/members/${member.id}/status`, { is_active: nextActive })
+    member.is_active = nextActive
+    if (!nextActive) member.is_online = false
+    toast.success(`${member.display_name} ${nextActive ? 'enabled' : 'disabled'}`)
+  } catch (err) {
+    toast.error(extractApiError(err, `Failed to ${action.toLowerCase()} member`))
+  } finally {
+    togglingMemberId.value = null
+  }
+}
+
+async function generateResetLink(member: Member) {
+  resettingMemberId.value = member.id
+  try {
+    const { data } = await api.post<{ token: string; reset_url: string; expires_at: string }>(
+      `/members/${member.id}/reset-password`
+    )
+    resetLinkModal.value = {
+      memberName: member.display_name,
+      url: data.reset_url,
+      expiresAt: data.expires_at,
+    }
+    await copyLink(data.reset_url, `Reset link created & copied for ${member.display_name}!`)
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to generate reset link'))
+  } finally {
+    resettingMemberId.value = null
+  }
+}
 
 async function loadInvites() {
   if (!auth.isAdmin) return

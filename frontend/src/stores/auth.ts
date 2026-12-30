@@ -105,6 +105,14 @@ export const useAuthStore = defineStore('auth', () => {
     setSession(data)
   }
 
+  async function completePasswordReset(resetToken: string, newPassword: string): Promise<void> {
+    const { data } = await api.post<AuthResponse>('/auth/reset-password', {
+      token: resetToken,
+      new_password: newPassword,
+    })
+    setSession(data)
+  }
+
   async function logout(): Promise<void> {
     try {
       if (token.value) await api.post('/auth/logout')
@@ -131,6 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
     completeSetup,
     login,
     registerWithInvite,
+    completePasswordReset,
     logout,
     clearSession,
     updateLocalUser,

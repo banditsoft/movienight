@@ -10,8 +10,16 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import Invite, User, UserSettings, utcnow
-from app.schemas import LoginRequest, RegisterRequest, SetupRequest, TokenResponse, UserOut
+from app.models import Invite, PasswordResetToken, User, UserSettings, utcnow
+from app.schemas import (
+    LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetValidationOut,
+    RegisterRequest,
+    SetupRequest,
+    TokenResponse,
+    UserOut,
+)
 from app.services.helpers import is_user_online, pick_avatar_color
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -171,6 +179,60 @@ def heartbeat(
     session.add(current_user)
     session.commit()
     return {"status": "ok", "last_seen_at": now.isoformat()}
+
+
+@router.get("/reset-password/validate/{token}", response_model=PasswordResetValidationOut)
+def validate_password_reset_token(token: str, session: Session = Depends(get_session)):
+    row = session.exec(
+        select(PasswordResetToken).where(PasswordResetToken.token == token.strip())
+    ).first()
+    if not row:
+        return PasswordResetValidationOut(valid=False, message="Password reset link not found.")
+    if row.used_at is not None:
+        return PasswordResetValidationOut(valid=False, message="This password reset link has already been used.")
+    if row.expires_at < utcnow():
+        return PasswordResetValidationOut(valid=False, message="This password reset link has expired.")
+
+    user = session.get(User, row.user_id)
+    if not user or not user.is_active:
+        return PasswordResetValidationOut(valid=False, message="This account is unavailable or disabled.")
+
+    return PasswordResetValidationOut(
+        valid=True,
+        display_name=user.display_name,
+        email=user.email,
+        expires_at=row.expires_at,
+    )
+
+
+@router.post("/reset-password", response_model=TokenResponse)
+def confirm_password_reset(payload: PasswordResetConfirmRequest, session: Session = Depends(get_session)):
+    row = session.exec(
+        select(PasswordResetToken).where(PasswordResetToken.token == payload.token.strip())
+    ).first()
+    if not row:
+        raise HTTPException(status_code=400, detail="Invalid password reset link")
+    if row.used_at is not None:
+        raise HTTPException(status_code=400, detail="This password reset link has already been used")
+    if row.expires_at < utcnow():
+        raise HTTPException(status_code=400, detail="This password reset link has expired")
+
+    user = session.get(User, row.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=403, detail="Account is deactivated or unavailable")
+
+    now = utcnow()
+    user.password_hash = hash_password(payload.new_password)
+    user.last_seen_at = now
+    user.updated_at = now
+    row.used_at = now
+    session.add(user)
+    session.add(row)
+    session.commit()
+    session.refresh(user)
+
+    token = create_access_token(user.id)  # type: ignore[arg-type]
+    return TokenResponse(access_token=token, user=_user_out(user))
 
 
 @router.post("/logout")

@@ -87,7 +87,7 @@
 
         <ul class="space-y-3">
           <li
-            v-for="member in membersStore.members.slice(0, 12)"
+            v-for="member in membersStore.activeMembers.slice(0, 12)"
             :key="member.id"
           >
             <router-link

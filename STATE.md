@@ -5,16 +5,16 @@
 
 ### Current Status
 - Core application (auth, first-run `/setup`, invite-only registration, shared movie list, TMDB search/import with manual fallback, independent watch status with auto-mark-watched on rating, 1–10 blind ratings, 140-char reviews, skip logs, member profiles, theme/accent settings, `/api/config` branding) is complete and deployed on a public test server.
-- Images are published to `ghcr.io/handling2967/movienight:latest` via GitHub Actions on pushes to `main` and `v*` tags.
+- Images are published to `ghcr.io/banditsoft/movienight:latest` via GitHub Actions on pushes to `main` and `v*` tags.
 - Primary UI reference: `docs/design/concept.png`.
 
 ### Remaining To-Do
 
 #### Cleanup & Minor Polish
 - [ ] Verify full end-to-end flows on the public test server (including TMDB import if `TMDB_API_KEY` is set)
-- [ ] Remove unused `frontend/src/stores/user.ts` and stale `frontend/src/README.md`
-- [ ] Add UI for editing movie metadata (`PUT /api/movies/{id}` already exists on backend)
-- [ ] Add basic admin user management (deactivate/reactivate user, admin password reset)
+- [x] Remove unused `frontend/src/stores/user.ts` and stale `frontend/src/README.md`
+- [ ] Add UI for editing movie metadata (`PUT /api/movies/{id}` already exists on backend; low priority)
+- [x] Add basic admin user management (enable/disable user, admin password reset)
 - [ ] Clean up local ignored artifacts (`movienight.tar`, `data/db/`) when no longer needed
 
 #### Notifications (Future)

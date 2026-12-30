@@ -7,7 +7,8 @@ export const useMembersStore = defineStore('members', () => {
   const members = ref<Member[]>([])
   const loading = ref(false)
 
-  const onlineMembers = computed(() => members.value.filter((m) => m.is_online))
+  const activeMembers = computed(() => members.value.filter((m) => m.is_active))
+  const onlineMembers = computed(() => members.value.filter((m) => m.is_active && m.is_online))
   const onlineCount = computed(() => onlineMembers.value.length)
 
   async function fetchMembers(): Promise<void> {
@@ -22,6 +23,7 @@ export const useMembersStore = defineStore('members', () => {
 
   return {
     members,
+    activeMembers,
     loading,
     onlineMembers,
     onlineCount,

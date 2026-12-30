@@ -36,7 +36,7 @@ app = FastAPI(
 
 # Simple in-memory rate limiter for auth & invite validation endpoints
 # (matches previous nginx limit_req: ~10 req/min + burst 10 = max 20 per 60s window)
-_RATE_LIMIT_PATTERN = re.compile(r"^/api/(auth/(login|register|setup)|invites/validate/)")
+_RATE_LIMIT_PATTERN = re.compile(r"^/api/(auth/(login|register|setup|reset-password)|invites/validate/)")
 _RATE_LIMIT_MAX_REQUESTS = 20
 _RATE_LIMIT_WINDOW_SECONDS = 60.0
 _rate_limit_buckets: dict[str, deque[float]] = defaultdict(deque)

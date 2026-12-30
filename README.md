@@ -32,7 +32,7 @@ A private, self-hosted app for you and your friends to run a movie club together
    ```bash
    docker compose up -d
    ```
-   Database migrations run automatically on startup. The default compose file pulls the prebuilt image from `ghcr.io/handling2967/movienight:latest`.
+   Database migrations run automatically on startup. The default compose file pulls the prebuilt image from `ghcr.io/banditsoft/movienight:latest`.
    - **App:** http://localhost:3001 (or `http://localhost:<PORT>`)
    - **Health check:** http://localhost:3001/api/health
    - **API Docs (only when `DEBUG=true`):** http://localhost:3001/api/docs

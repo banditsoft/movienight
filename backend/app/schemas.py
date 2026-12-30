@@ -355,6 +355,29 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class MemberStatusUpdateRequest(BaseModel):
+    is_active: bool
+
+
+class PasswordResetLinkOut(BaseModel):
+    token: str
+    reset_url: str
+    expires_at: datetime
+
+
+class PasswordResetValidationOut(BaseModel):
+    valid: bool
+    display_name: Optional[str] = None
+    email: Optional[str] = None
+    expires_at: Optional[datetime] = None
+    message: Optional[str] = None
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserSettingsOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

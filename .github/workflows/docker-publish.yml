@@ -10,7 +10,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: handling2967/movienight
+  IMAGE_NAME: banditsoft/movienight
 
 jobs:
   build-and-push:

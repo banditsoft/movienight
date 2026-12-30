@@ -1,13 +1,16 @@
 """Members, profile activity, account updates, and settings endpoints."""
 from collections import Counter
+from datetime import timedelta
+import secrets
 from typing import Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
+from app.core.config import get_settings
 from app.core.database import get_session
-from app.core.security import get_current_user, hash_password, verify_password
-from app.models import Movie, Rating, Review, SkipLog, User, UserSettings, WatchStatus, utcnow
+from app.core.security import get_current_user, hash_password, require_admin, verify_password
+from app.models import Movie, PasswordResetToken, Rating, Review, SkipLog, User, UserSettings, WatchStatus, utcnow
 from app.schemas import (
     ActivityMovieRef,
     ActivityRatingItem,
@@ -16,7 +19,9 @@ from app.schemas import (
     ActivityWatchedItem,
     MemberOut,
     MemberProfileResponse,
+    MemberStatusUpdateRequest,
     PasswordChangeRequest,
+    PasswordResetLinkOut,
     ProfileUpdateRequest,
     UserOut,
     UserSettingsOut,
@@ -69,7 +74,10 @@ def list_members(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    users = session.exec(select(User).where(User.is_active == True).order_by(User.display_name)).all()  # noqa: E712
+    query = select(User).order_by(User.display_name)
+    if not current_user.is_admin:
+        query = query.where(User.is_active == True)  # noqa: E712
+    users = session.exec(query).all()
     added = Counter(session.exec(select(Movie.added_by_user_id)).all())
     watched = Counter(session.exec(select(WatchStatus.user_id)).all())
     ratings = Counter(session.exec(select(Rating.user_id)).all())
@@ -80,8 +88,8 @@ def list_members(
         _member_out(u, current_user, added, watched, ratings, reviews, skips)
         for u in users
     ]
-    # Online members first, then alphabetical
-    result.sort(key=lambda m: (not m.is_online, m.display_name.lower()))
+    # Active & online members first, then alphabetical
+    result.sort(key=lambda m: (not m.is_active, not m.is_online, m.display_name.lower()))
     return result
 
 
@@ -92,7 +100,7 @@ def get_member_profile(
     session: Session = Depends(get_session),
 ):
     target = session.get(User, user_id)
-    if not target or not target.is_active:
+    if not target or (not target.is_active and not current_user.is_admin):
         raise HTTPException(status_code=404, detail="Member not found")
 
     watched_rows = session.exec(
@@ -183,6 +191,76 @@ def get_member_profile(
             for sk in skip_rows
             if sk.movie_id in movie_map
         ],
+    )
+
+
+@router.put("/members/{user_id}/status", response_model=UserOut)
+def set_member_status(
+    user_id: int,
+    payload: MemberStatusUpdateRequest,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    target = session.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Member not found")
+    if target.id == admin.id and not payload.is_active:
+        raise HTTPException(status_code=400, detail="You cannot disable your own account")
+
+    target.is_active = payload.is_active
+    target.updated_at = utcnow()
+    session.add(target)
+    session.commit()
+    session.refresh(target)
+    return UserOut(
+        id=target.id,  # type: ignore[arg-type]
+        email=target.email,
+        display_name=target.display_name,
+        avatar_color=target.avatar_color,
+        is_active=target.is_active,
+        is_admin=target.is_admin,
+        is_online=is_user_online(target.last_seen_at),
+        last_seen_at=target.last_seen_at,
+        created_at=target.created_at,
+    )
+
+
+@router.post("/members/{user_id}/reset-password", response_model=PasswordResetLinkOut)
+def admin_create_password_reset_link(
+    user_id: int,
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    target = session.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Member not found")
+
+    # Remove any prior unused reset tokens for this user so only the newest link works
+    session.exec(
+        delete(PasswordResetToken).where(
+            PasswordResetToken.user_id == user_id,
+            PasswordResetToken.used_at.is_(None),  # type: ignore[union-attr]
+        )
+    )
+
+    settings = get_settings()
+    now = utcnow()
+    token = secrets.token_urlsafe(32)
+    expires_at = now + timedelta(hours=settings.password_reset_expire_hours)
+    reset_row = PasswordResetToken(
+        token=token,
+        user_id=user_id,
+        expires_at=expires_at,
+        created_at=now,
+    )
+    session.add(reset_row)
+    session.commit()
+
+    base = settings.app_base_url.rstrip("/")
+    return PasswordResetLinkOut(
+        token=token,
+        reset_url=f"{base}/reset-password?token={token}",
+        expires_at=expires_at,
     )
 
 

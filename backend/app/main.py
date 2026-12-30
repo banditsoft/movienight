@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session
 
 from app.core.config import get_settings
-from app.core.database import engine
+from app.core.database import get_engine
 from app.routers import auth, invites, movies, notifications, ratings, reviews, skips, users
 from app.services.secrets import init_app_secrets
 
@@ -25,7 +25,7 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     try:
-        with Session(engine) as session:
+        with Session(get_engine()) as session:
             init_app_secrets(session)
     except Exception as exc:
         logger.warning("Could not initialize persisted app secrets on startup: %s", exc)

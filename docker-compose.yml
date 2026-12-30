@@ -16,7 +16,7 @@ services:
       retries: 10
 
   movienight:
-    image: ghcr.io/handling2967/movie-night:latest
+    image: ghcr.io/handling2967/movienight:latest
     container_name: movienight
     restart: unless-stopped
     ports:

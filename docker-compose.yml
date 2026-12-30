@@ -28,7 +28,7 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3001}
-      SIDEBAR_HEADING: ${SIDEBAR_HEADING:-Movie List}
+      SIDEBAR_HEADING: ${SIDEBAR_HEADING:-Movie Night}
       MOVIE_LIST_HEADING: ${MOVIE_LIST_HEADING:-Shared Movie List}
       SIDEBAR_LOGO_URL: ${SIDEBAR_LOGO_URL:-}
       DEBUG: ${DEBUG:-false}

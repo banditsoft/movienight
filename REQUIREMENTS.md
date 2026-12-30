@@ -1,7 +1,7 @@
 # Movie Night
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.5
+**Document version:** 2.6
 **Last updated:** 30 December 2026
 
 ---
@@ -24,14 +24,14 @@
 8. [Group Management](#group-management)
 9. [Review System](#review-system)
 10. [User Profile & Ratings](#user-profile--ratings)
-11. [Admin Dashboard & Analytics](#admin-dashboard--analytics)
-12. [Database Schema](#database-schema)
-13. [API Documentation](#api-documentation)
-14. [Frontend Specifications](#frontend-specifications)
-15. [Error Handling & Validation](#error-handling--validation)
-16. [Security Requirements](#security-requirements)
-17. [Performance & Scalability](#performance--scalability)
-18. [Deployment & Infrastructure](#deployment--infrastructure)
+11. [Database Schema](#database-schema)
+12. [API Documentation](#api-documentation)
+13. [Frontend Specifications](#frontend-specifications)
+14. [Error Handling & Validation](#error-handling--validation)
+15. [Security Requirements](#security-requirements)
+16. [Performance & Scalability](#performance--scalability)
+17. [Deployment & Infrastructure](#deployment--infrastructure)
+18. [Not Doing (Out of Scope)](#not-doing-out-of-scope)
 
 ---
 
@@ -41,17 +41,16 @@ The application manages five core entities with comprehensive CRUD operations:
 
 ### Users
 - Registration with email/password authentication
-- Profile management (name, bio, avatar, display name preference)
+- Profile management (display name, avatar color)
 - Rating history and movie preferences
 - Membership in groups and club events
-- Social features (following, notifications)
+- Notifications
 
 ### Movies
 - Movie database with metadata from external APIs (**TMDB v3 API**), with manual-entry fallback when `TMDB_API_KEY` is not configured
-- Custom titles for group-specific naming (future enhancement)
 - Tags/categories (genres) and ratings
 - User reviews (max 140 chars) and blind ratings (1–10 IMDb-style)
-- Independent per-user watch status tracking (decoupled from ratings)
+- Independent per-user watch status tracking (submitting a rating defaults to marking the movie as watched, `mark_watched: true`, and watched state can still be toggled independently at any time)
 
 ### Groups
 - Private or public club groups
@@ -68,8 +67,8 @@ The application manages five core entities with comprehensive CRUD operations:
 ### Comments/Reviews
 - Short user reviews on movies (max 140 characters, one per user per movie)
 - Rating system (**1–10 scale**, IMDb-style) with server-side blind-rating reveal
-- Comment threading for discussions (deferred / future enhancement)
-- Review moderation by admins (admin delete supported; broader workflow deferred)
+- Comment threading for discussions (future enhancement)
+- Review moderation by admins (admin delete supported; broader workflow future enhancement)
 
 ---
 
@@ -80,7 +79,6 @@ The system includes comprehensive user management capabilities:
 ### User Registration
 - Email/password authentication
 - Name and display name fields
-- Bio and profile information
 - Profile picture upload support
 
 ### User Authentication
@@ -93,8 +91,6 @@ The system includes comprehensive user management capabilities:
 - Editable profile information
 - Avatar/image management
 - Rating history display
-- Favorite movies list
-- Public/private profile toggles
 
 ---
 
@@ -130,8 +126,6 @@ The admin panel provides system-wide management:
 - User management (create, ban, reset passwords)
 - Event approval/rejection
 - Review moderation
-- System health monitoring
-- Analytics dashboard
 
 ---
 
@@ -156,8 +150,6 @@ Comprehensive movie management capabilities:
 - User ratings (**1–10 scale**, IMDb-style)
 - Blind-rating logic enforced server-side: other members' ratings and the average stay hidden until the requesting user submits their own rating
 - Average rating calculation (revealed after rating)
-- Rating distribution charts (future enhancement)
-- Top-rated movies lists (future enhancement)
 
 ---
 
@@ -239,34 +231,11 @@ Profile customization and rating display:
 
 ### Profile Features
 - Display name override option
-- Bio and interests
-- Favorite genres
-- Social connections (friends/following)
 - Activity feed
 
 ### Rating Display
 - Personal rating history
-- Average ratings by genre
 - Watched vs. to-watch lists
-- Rating trends over time
-
----
-
-## Admin Dashboard & Analytics
-
-System-wide monitoring and analytics:
-
-### Dashboard Features
-- User statistics (total users, active users)
-- Event counts and participation rates
-- Movie library size
-- System health indicators
-
-### Analytics
-- User growth tracking
-- Engagement metrics
-- Popular movies/events
-- Feature usage reports
 
 ---
 
@@ -274,19 +243,19 @@ System-wide monitoring and analytics:
 
 Database models for all entities:
 
-### Core Tables (Implemented — Stages 1–5)
+### Core Tables
 - `users` (id, email, display_name, password_hash, avatar_color, is_active, is_admin, last_seen_at, created_at, updated_at)
 - `user_settings` (id, user_id, notification_new_movies, notification_new_ratings, notification_new_reviews, updated_at)
 - `invites` (id, token, email, invited_by_user_id, expires_at, used_at, used_by_user_id, created_at)
 - `movies` (id, title, original_title, release_year, release_date, overview, poster_url, backdrop_url, genres, runtime, tmdb_id, imdb_id, tmdb_rating, added_by_user_id, created_at, updated_at)
 
-### Relationship & Activity Tables (Implemented — Stages 1–5)
-- `watch_statuses` (id, user_id, movie_id, watched_at) — unique `(user_id, movie_id)`, decoupled from ratings
+### Relationship & Activity Tables
+- `watch_statuses` (id, user_id, movie_id, watched_at) — unique `(user_id, movie_id)`
 - `ratings` (id, user_id, movie_id, rating_value [1–10], created_at, updated_at) — unique `(user_id, movie_id)`
 - `reviews` (id, user_id, movie_id, review_text [<=140], created_at, updated_at) — unique `(user_id, movie_id)`
 - `skip_logs` (id, user_id, movie_id, reason [<=140], skipped_at) — unique `(user_id, movie_id)`
 
-### Deferred Tables (Future Stages)
+### Future Enhancement Tables
 - Groups, Group_Members, Events, User_Events, Notifications
 
 ---
@@ -295,7 +264,7 @@ Database models for all entities:
 
 Backend RESTful API specifications:
 
-### Authentication & Invite Endpoints (Implemented)
+### Authentication & Invite Endpoints
 - `GET /api/auth/bootstrap-status`
 - `POST /api/auth/setup` (one-time admin creation; locked once any user exists)
 - `POST /api/auth/login`
@@ -307,13 +276,13 @@ Backend RESTful API specifications:
 - `GET / POST /api/invites` (admin only)
 - `DELETE /api/invites/{id}` (admin only)
 
-### Movie & Activity Endpoints (Implemented)
+### Movie & Activity Endpoints
 - `GET /api/health`, `GET /api/config` (public branding: `sidebar_heading`, `movie_list_heading`, `sidebar_logo_url`)
 - `GET /api/movies` (paginated, search by title/original title/genre/release year/`added_by` member name, `status=all|watched|unwatched`, counts, `added_by`, `watched_by`)
-- `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}` (only the member who added the movie or an admin can delete it)
+- `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}` (only the member who added the movie or an admin can edit/delete it)
 - `GET /api/movies/tmdb/search`, `POST /api/movies/tmdb/import`
 - `POST /api/movies/{id}/watch` (independent per-user watched toggle)
-- `GET / PUT / DELETE /api/movies/{id}/ratings` (1–10 blind-rating enforcement)
+- `GET / PUT / DELETE /api/movies/{id}/ratings` (1–10 blind-rating enforcement; `PUT` defaults to `mark_watched: true`)
 - `GET / POST /api/movies/{id}/reviews`, `PUT / DELETE /api/reviews/{id}` (max 140 chars)
 - `GET / POST / DELETE /api/movies/{id}/skips`
 - `GET /api/members`, `GET /api/members/{id}` (blind-locks unrated movie scores)
@@ -321,9 +290,9 @@ Backend RESTful API specifications:
 
 > Interactive OpenAPI docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) are enabled only when `DEBUG=true`.
 
-### Deferred Endpoints (Future Stages)
+### Future Enhancement Endpoints
 - Password reset flow (`/auth/forgot-password`, `/auth/reset-password`)
-- Groups, Events/RSVP, and Admin Analytics dashboard endpoints
+- Groups and Events/RSVP endpoints
 
 ---
 
@@ -332,33 +301,11 @@ Backend RESTful API specifications:
 Vue 3 frontend with PWA capabilities:
 
 ### UI Components
-- Navigation sidebar
-- Movie cards and lists
-- Event RSVP interface
-- User profile editor
-- Admin dashboard widgets
-
-#### UI Implementation Phases
-
-**Phase 1 – Wireframe (Stage 5 Focus)**
-- Basic functional layouts prioritising core interactions over aesthetics
-- Minimal styling or simple CSS framework
-- Placeholder images where needed
-- Focus on navigation flow and main user actions
-- Testable functionality for early feedback loops
-
-**Phase 2 – Integration (Stage 6)**
-- Connect wireframes to backend APIs via Pinia stores
-- Implement routing between pages
-- Handle API data loading, caching, and error states
-
-**Phase 3 – Polish (Stage 7)**
-- Consistent typography and color palette
-- Responsive breakpoints and touch targets
-- Animations and micro-interactions
-- Accessibility improvements (contrast, focus states, screen reader support)
-
-> **Note:** Core app features must be testable in wireframe form by end of Stage 5. Optional extras (e.g., animated spinning wheel) deferred to later refinement.
+- Navigation sidebar (`Movies`, `Members`, `Settings`, `Users Online`)
+- Movie table and detail views with add-movie modal
+- User profile and activity view
+- Member directory and admin invite manager
+- Settings view (appearance, profile, password, notification preferences)
 
 ### Responsive Design
 - Mobile-first approach
@@ -398,18 +345,18 @@ Comprehensive error handling and validation:
 Application security measures:
 
 ### Data Protection
-- Password hashing with bcrypt/argon2 (implemented with `bcrypt`)
+- Password hashing with `bcrypt`
 - Startup guard refusing weak or placeholder `SECRET_KEY` values when `DEBUG=false`
 - SQL injection prevention (parameterized queries via SQLModel/SQLAlchemy)
 - Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`)
-- In-memory rate limiting (20 requests / 60s window per IP) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, and `/api/invites/validate/*`
-- CSRF token validation (JWT bearer token in `Authorization` header rather than ambient cookies)
+- In-memory rate limiting (20 requests / 60s window per IP) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, and `/api/invites/validate/*` (uses `X-Forwarded-For` when present; assumes deployment behind a trusted reverse proxy)
+- CSRF mitigation via bearer JWT in the `Authorization` header rather than ambient cookies
 
 ### Access Control
-- JWT token authentication
-- Role-based access control
-- Session timeout enforcement
-- Secure cookie flags (HttpOnly, Secure)
+- JWT token authentication (`Authorization: Bearer`, stored client-side in `localStorage`)
+- Role-based access control (member vs. admin)
+- Token expiration enforcement (`ACCESS_TOKEN_EXPIRE_MINUTES`)
+- HttpOnly/Secure cookie-based auth (future hardening option)
 
 ---
 
@@ -437,15 +384,15 @@ Docker Compose deployment configuration:
 
 ### Services
 - PostgreSQL 16 database (`movienight_db`, named Docker volume `movienight_db_data`)
-- Consolidated `movienight` container built from the root multi-stage `Dockerfile` (`node:20-alpine` frontend build → `python:3.12-slim` FastAPI/uvicorn serving both `/api/*` and the compiled Vue 3 SPA on container port `8000`, mapped to host `${PORT:-3001}:8000`; port `3000` is reserved on host)
+- Consolidated `movienight` container using the prebuilt image from GitHub Container Registry (built from the root multi-stage `Dockerfile`: `node:20-alpine` frontend build → `python:3.12-slim` FastAPI/uvicorn serving both `/api/*` and the compiled Vue 3 SPA on container port `8000`, mapped to host `${PORT:-3001}:8000`; published via GitHub Actions on pushes to `main` and `v*` tags)
 - Automatic Alembic migrations (`alembic upgrade head`) run in `backend/start.sh` on container startup
 - Redis cache (optional, not currently included)
 
 ### Environment Variables
 See `.env.example` for full documentation:
-- **Required for production:** `POSTGRES_PASSWORD`, `SECRET_KEY`, `APP_BASE_URL`, `CORS_ORIGINS`
+- **Required for production:** `POSTGRES_PASSWORD`, `SECRET_KEY`, `APP_BASE_URL`, `CORS_ORIGINS` (defaults to `APP_BASE_URL` when blank)
 - **Optional:** `TMDB_API_KEY`, `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
-- **Branding:** `SIDEBAR_HEADING`, `MOVIE_LIST_HEADING`, `SIDEBAR_LOGO_URL`
+- **Branding:** `SIDEBAR_HEADING` (default `Movie Night`), `MOVIE_LIST_HEADING` (default `Shared Movie List`), `SIDEBAR_LOGO_URL`
 - **Database & Debug:** `POSTGRES_DB`, `POSTGRES_USER`, `DEBUG` (default `false`; gates `/api/docs` and weak `SECRET_KEY` check)
 
 ---
@@ -511,5 +458,20 @@ Development should be incremental. Do not attempt to implement the entire applic
 - Deployment to the homelab
 
 The development order may be adjusted where there is a good technical reason.
+
+---
+
+## Not Doing (Out of Scope)
+
+The following items have been intentionally removed from the project requirements:
+
+- Editable user bio and interests
+- Public/private profile toggles
+- Favorite movies list & favorite genres
+- Average ratings by genre & rating trends over time
+- Rating distribution charts & top-rated movies lists
+- Following / friends connections
+- Custom group-specific movie titles
+- Admin Dashboard & Analytics (user stats, event counts/participation, growth & engagement metrics, system health indicators)
 
 ---

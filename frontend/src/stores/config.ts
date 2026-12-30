@@ -9,7 +9,7 @@ interface PublicConfig {
 }
 
 export const useConfigStore = defineStore('config', () => {
-  const sidebarHeading = ref('Movie List')
+  const sidebarHeading = ref('Movie Night')
   const movieListHeading = ref('Shared Movie List')
   const sidebarLogoUrl = ref('')
   const loaded = ref(false)

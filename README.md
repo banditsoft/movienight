@@ -28,11 +28,11 @@ A private, self-hosted app for you and your friends to run a movie club together
    - **`SIDEBAR_HEADING`**, **`MOVIE_LIST_HEADING`**, **`SIDEBAR_LOGO_URL`** *(optional)* — customize branding on container restart (no rebuild needed).
    - **`DEBUG`** *(optional, default `false`)* — set `true` only for local dev to enable `/api/docs`, `/api/redoc`, and `/api/openapi.json` and bypass the weak `SECRET_KEY` startup check.
 
-2. **Build and start the stack:**
+2. **Start the stack:**
    ```bash
-   docker compose up -d --build
+   docker compose up -d
    ```
-   Database migrations run automatically on startup.
+   Database migrations run automatically on startup. The default compose file pulls the prebuilt image from `ghcr.io/handling2967/movienight:latest`.
    - **App:** http://localhost:3001 (or `http://localhost:<PORT>`)
    - **Health check:** http://localhost:3001/api/health
    - **API Docs (only when `DEBUG=true`):** http://localhost:3001/api/docs

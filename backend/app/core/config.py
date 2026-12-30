@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     app_base_url: str = "http://localhost:3001"
 
     # UI Branding / Headings (runtime configurable)
-    sidebar_heading: str = "Movie List"
+    sidebar_heading: str = "Movie Night"
     movie_list_heading: str = "Shared Movie List"
     sidebar_logo_url: str = ""
 

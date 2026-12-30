@@ -287,7 +287,7 @@ Backend RESTful API specifications:
 ### Movie & Activity Endpoints
 - `GET /api/health`, `GET /api/config` (public branding: `sidebar_heading`, `movie_list_heading`, `sidebar_logo_url`)
 - `GET /api/movies` (paginated, search by title/original title/genre/release year/`added_by` member name, `status=all|watched|unwatched`, counts, `added_by`, `watched_by`)
-- `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}` (only the member who added the movie or an admin can edit/delete it)
+- `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}` (`PUT` admin only; `DELETE` allowed for the member who added the movie or an admin)
 - `GET /api/movies/tmdb/search`, `POST /api/movies/tmdb/import`
 - `POST /api/movies/{id}/watch` (independent per-user watched toggle)
 - `GET / PUT / DELETE /api/movies/{id}/ratings` (1–10 blind-rating enforcement; `PUT` defaults to `mark_watched: true`)

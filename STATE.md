@@ -13,7 +13,7 @@
 #### Cleanup & Minor Polish
 - [ ] Verify full end-to-end flows on the public test server (including TMDB import if `TMDB_API_KEY` is set)
 - [x] Remove unused `frontend/src/stores/user.ts` and stale `frontend/src/README.md`
-- [ ] Add UI for editing movie metadata (`PUT /api/movies/{id}` already exists on backend; low priority)
+- [x] Add UI for editing movie metadata (admin-only modal in `MovieDetailView.vue`; `PUT /api/movies/{id}` restricted to admins and supports clearing optional fields)
 - [x] Add basic admin user management (enable/disable user, promote/demote admin role, single-use 24h password reset links)
 - [ ] Clean up local ignored artifacts (`movienight.tar`, `data/db/`) when no longer needed
 

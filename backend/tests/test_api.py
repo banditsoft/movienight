@@ -427,3 +427,62 @@ def test_app_secrets_auto_generation_and_env_override(session, monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test-secret-key-for-pytest-only")
     get_settings.cache_clear()
     reset_secret_caches()
+
+
+def test_edit_movie_admin_only(client: TestClient, admin_user: User):
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+
+    # Invite and register a regular member
+    invite = client.post("/api/invites", json={"email": "member@movienight.local"}, headers=alex).json()
+    reg = client.post(
+        "/api/auth/register",
+        json={"token": invite["token"], "display_name": "Sam", "password": "memberpassword"},
+    )
+    assert reg.status_code == 201
+    sam = login_headers(client, "member@movienight.local", "memberpassword")
+
+    # Non-admin creates a movie
+    created = client.post(
+        "/api/movies",
+        json={
+            "title": "Original Title",
+            "release_year": 2020,
+            "runtime": 120,
+            "overview": "Initial overview",
+            "poster_url": "https://example.com/poster.jpg",
+            "genres": ["Drama"],
+        },
+        headers=sam,
+    )
+    assert created.status_code == 201
+    movie_id = created.json()["id"]
+
+    # Non-admin cannot edit even a movie they added
+    denied = client.put(
+        f"/api/movies/{movie_id}",
+        json={"title": "Hacked Title"},
+        headers=sam,
+    )
+    assert denied.status_code == 403
+
+    # Admin can edit and clear nullable fields
+    updated = client.put(
+        f"/api/movies/{movie_id}",
+        json={
+            "title": "Updated Title",
+            "release_year": 2021,
+            "runtime": None,
+            "overview": "",
+            "poster_url": None,
+            "genres": ["Sci-Fi", "Thriller"],
+        },
+        headers=alex,
+    )
+    assert updated.status_code == 200
+    body = updated.json()
+    assert body["title"] == "Updated Title"
+    assert body["release_year"] == 2021
+    assert body["runtime"] is None
+    assert body["overview"] is None
+    assert body["poster_url"] is None
+    assert body["genres"] == ["Sci-Fi", "Thriller"]

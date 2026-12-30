@@ -337,20 +337,24 @@ def update_movie(
     movie = session.get(Movie, movie_id)
     if not movie:
         raise HTTPException(status_code=404, detail="Movie not found")
-    if movie.added_by_user_id != current_user.id and not current_user.is_admin:
-        raise HTTPException(status_code=403, detail="Only the member who added this movie or an admin can edit it")
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Only admins can edit movie metadata")
 
-    if payload.title is not None:
-        movie.title = payload.title.strip()
-    if payload.release_year is not None:
+    fields = payload.model_fields_set
+    if "title" in fields and payload.title is not None:
+        cleaned_title = payload.title.strip()
+        if not cleaned_title:
+            raise HTTPException(status_code=422, detail="Title cannot be empty")
+        movie.title = cleaned_title
+    if "release_year" in fields:
         movie.release_year = payload.release_year
-    if payload.overview is not None:
-        movie.overview = payload.overview
-    if payload.poster_url is not None:
-        movie.poster_url = payload.poster_url
-    if payload.genres is not None:
+    if "overview" in fields:
+        movie.overview = payload.overview.strip() if isinstance(payload.overview, str) and payload.overview.strip() else None
+    if "poster_url" in fields:
+        movie.poster_url = payload.poster_url.strip() if isinstance(payload.poster_url, str) and payload.poster_url.strip() else None
+    if "genres" in fields and payload.genres is not None:
         movie.genres = dump_genres(payload.genres)
-    if payload.runtime is not None:
+    if "runtime" in fields:
         movie.runtime = payload.runtime
     movie.updated_at = utcnow()
 

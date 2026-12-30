@@ -10,15 +10,27 @@
         Back to Shared Movie List
       </router-link>
 
-      <button
-        v-if="movie && canDeleteMovie"
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-rose-300 border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20"
-        @click="handleDeleteMovie"
-      >
-        <Trash2 class="h-3.5 w-3.5" />
-        Delete Movie
-      </button>
+      <div v-if="movie && (auth.isAdmin || canDeleteMovie)" class="flex items-center gap-2">
+        <button
+          v-if="auth.isAdmin"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-200 border border-navy-700 bg-navy-850 hover:bg-navy-800 hover:text-white"
+          @click="showEditModal = true"
+        >
+          <Pencil class="h-3.5 w-3.5" />
+          Edit Movie
+        </button>
+
+        <button
+          v-if="canDeleteMovie"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-rose-300 border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20"
+          @click="handleDeleteMovie"
+        >
+          <Trash2 class="h-3.5 w-3.5" />
+          Delete Movie
+        </button>
+      </div>
     </div>
 
     <div v-if="loading" class="py-20 flex justify-center">
@@ -343,6 +355,12 @@
         </div>
       </section>
     </template>
+    <EditMovieModal
+      :open="showEditModal"
+      :movie="movie"
+      @close="showEditModal = false"
+      @updated="handleMovieUpdated"
+    />
   </div>
 </template>
 
@@ -357,11 +375,13 @@ import {
   EyeOff,
   Film,
   Lock,
+  Pencil,
   SkipForward,
   Star,
   Trash2,
 } from 'lucide-vue-next'
 import AvatarGroup from '@/components/AvatarGroup.vue'
+import EditMovieModal from '@/components/EditMovieModal.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -385,6 +405,7 @@ const reviewText = ref('')
 const editingReview = ref(false)
 const showSkipForm = ref(false)
 const skipReason = ref('')
+const showEditModal = ref(false)
 
 const movieId = computed(() => Number(route.params.movieId))
 const myReview = computed(() => reviews.value.find((r) => r.is_me) || null)
@@ -542,6 +563,10 @@ async function removeSkip() {
   } catch (err) {
     toast.error(extractApiError(err, 'Could not remove skip'))
   }
+}
+
+function handleMovieUpdated(updated: MovieDetail) {
+  movie.value = updated
 }
 
 async function handleDeleteMovie() {

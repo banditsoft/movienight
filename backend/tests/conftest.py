@@ -13,8 +13,18 @@ os.environ.setdefault("TMDB_API_KEY", "")
 
 from app.core.database import get_session
 from app.core.security import hash_password
-from app.main import app
+from app.main import _rate_limit_buckets, _rate_limit_lock, app
 from app.models import User, UserSettings
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter() -> Generator[None, None, None]:
+    """Keep tests isolated from the in-memory auth rate limiter across TestClient calls."""
+    with _rate_limit_lock:
+        _rate_limit_buckets.clear()
+    yield
+    with _rate_limit_lock:
+        _rate_limit_buckets.clear()
 
 
 @pytest.fixture()

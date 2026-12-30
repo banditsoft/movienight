@@ -45,7 +45,7 @@ def client(session: Session) -> Generator[TestClient, None, None]:
 def admin_user(session: Session) -> User:
     user = User(
         email="admin@movienight.local",
-        display_name="Owen",
+        display_name="Alex",
         password_hash=hash_password("adminpass123"),
         avatar_color="#7c3aed",
         is_active=True,

@@ -18,7 +18,7 @@
             v-model="displayName"
             required
             type="text"
-            placeholder="Owen"
+            placeholder="Director"
             class="w-full rounded-xl bg-navy-850 border border-navy-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>

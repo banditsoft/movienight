@@ -41,7 +41,7 @@ def test_first_run_setup_flow(client: TestClient):
         "/api/auth/setup",
         json={
             "email": "owner@movienight.local",
-            "display_name": "Owen",
+            "display_name": "Alex",
             "password": "ownerpassword123",
         },
     )
@@ -95,58 +95,58 @@ def test_login_and_invite_only_registration(client: TestClient, admin_user: User
 
 
 def test_independent_watch_status_and_filtering(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@movienight.local", "adminpass123")
-    jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    jess = _create_member(client, alex, "jess@example.com", "Jess")["headers"]
 
-    # Owen adds a movie
+    # Alex adds a movie
     m = client.post(
         "/api/movies",
         json={"title": "Dune: Part Two", "release_year": 2024, "genres": ["Sci-Fi"]},
-        headers=owen,
+        headers=alex,
     )
     assert m.status_code == 201, m.text
     movie_id = m.json()["id"]
 
-    # Owen marks watched -> does NOT mark Jess watched
-    tw = client.post(f"/api/movies/{movie_id}/watch", json={}, headers=owen)
+    # Alex marks watched -> does NOT mark Jess watched
+    tw = client.post(f"/api/movies/{movie_id}/watch", json={}, headers=alex)
     assert tw.status_code == 200
     assert tw.json()["watched"] is True
-    assert [u["display_name"] for u in tw.json()["watched_by"]] == ["Owen"]
+    assert [u["display_name"] for u in tw.json()["watched_by"]] == ["Alex"]
 
-    owen_watched = client.get("/api/movies?status=watched", headers=owen).json()
-    assert owen_watched["counts"] == {"all": 1, "watched": 1, "unwatched": 0}
-    assert len(owen_watched["items"]) == 1
+    alex_watched = client.get("/api/movies?status=watched", headers=alex).json()
+    assert alex_watched["counts"] == {"all": 1, "watched": 1, "unwatched": 0}
+    assert len(alex_watched["items"]) == 1
 
     jess_all = client.get("/api/movies?status=all", headers=jess).json()
     assert jess_all["counts"] == {"all": 1, "watched": 0, "unwatched": 1}
     assert jess_all["items"][0]["my_watched"] is False
-    # Movie remains visible on Jess's list with Owen shown in watched_by
-    assert [u["display_name"] for u in jess_all["items"][0]["watched_by"]] == ["Owen"]
+    # Movie remains visible on Jess's list with Alex shown in watched_by
+    assert [u["display_name"] for u in jess_all["items"][0]["watched_by"]] == ["Alex"]
 
     # Search by added_by display name
-    by_owen = client.get("/api/movies?search=owen", headers=jess).json()
-    assert len(by_owen["items"]) == 1
+    by_alex = client.get("/api/movies?search=alex", headers=jess).json()
+    assert len(by_alex["items"]) == 1
     by_jess = client.get("/api/movies?search=jess", headers=jess).json()
     assert len(by_jess["items"]) == 0
 
 
 def test_blind_ratings_1_to_10_enforcement(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@movienight.local", "adminpass123")
-    jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    jess = _create_member(client, alex, "jess@example.com", "Jess")["headers"]
 
-    movie_id = client.post("/api/movies", json={"title": "Interstellar", "release_year": 2014}, headers=owen).json()["id"]
+    movie_id = client.post("/api/movies", json={"title": "Interstellar", "release_year": 2014}, headers=alex).json()["id"]
 
     # Range check
-    bad = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 11}, headers=owen)
+    bad = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 11}, headers=alex)
     assert bad.status_code == 422
 
-    # Owen rates 9/10
-    r1 = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 9}, headers=owen)
+    # Alex rates 9/10
+    r1 = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 9}, headers=alex)
     assert r1.status_code == 200
     assert r1.json()["ratings_revealed"] is True
     assert r1.json()["average_rating"] == 9.0
 
-    # Jess has NOT rated yet -> Owen's score MUST be hidden on both movie & member profile endpoints
+    # Jess has NOT rated yet -> Alex's score MUST be hidden on both movie & member profile endpoints
     jess_view = client.get(f"/api/movies/{movie_id}/ratings", headers=jess).json()
     assert jess_view["ratings_revealed"] is False
     assert jess_view["average_rating"] is None
@@ -154,9 +154,9 @@ def test_blind_ratings_1_to_10_enforcement(client: TestClient, admin_user: User)
     assert jess_view["ratings"][0]["blind_locked"] is True
     assert jess_view["ratings"][0]["rating_value"] is None
 
-    owen_profile_for_jess = client.get(f"/api/members/{admin_user.id}", headers=jess).json()
-    assert owen_profile_for_jess["ratings"][0]["blind_locked"] is True
-    assert owen_profile_for_jess["ratings"][0]["rating_value"] is None
+    alex_profile_for_jess = client.get(f"/api/members/{admin_user.id}", headers=jess).json()
+    assert alex_profile_for_jess["ratings"][0]["blind_locked"] is True
+    assert alex_profile_for_jess["ratings"][0]["rating_value"] is None
 
     # Jess rates 7/10 -> both scores + 8.0 average reveal
     r2 = client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 7}, headers=jess).json()
@@ -166,57 +166,57 @@ def test_blind_ratings_1_to_10_enforcement(client: TestClient, admin_user: User)
 
 
 def test_reviews_limit_duplicates_and_skips(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@movienight.local", "adminpass123")
-    jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
-    movie_id = client.post("/api/movies", json={"title": "The Matrix", "release_year": 1999}, headers=owen).json()["id"]
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    jess = _create_member(client, alex, "jess@example.com", "Jess")["headers"]
+    movie_id = client.post("/api/movies", json={"title": "The Matrix", "release_year": 1999}, headers=alex).json()["id"]
 
     # Too long review rejected
-    long_rv = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "x" * 141}, headers=owen)
+    long_rv = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "x" * 141}, headers=alex)
     assert long_rv.status_code == 422
 
     # Valid review created
-    rv = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Timeless sci-fi classic."}, headers=owen)
+    rv = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Timeless sci-fi classic."}, headers=alex)
     assert rv.status_code == 201
     rv_id = rv.json()["id"]
 
     # Duplicate rejected
-    dup = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Second review"}, headers=owen)
+    dup = client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Second review"}, headers=alex)
     assert dup.status_code == 409
 
-    # Another member cannot edit Owen's review
+    # Another member cannot edit Alex's review
     assert client.put(f"/api/reviews/{rv_id}", json={"review_text": "Hacked"}, headers=jess).status_code == 403
 
-    # Owen can update and delete
-    upd = client.put(f"/api/reviews/{rv_id}", json={"review_text": "Still incredible!"}, headers=owen)
+    # Alex can update and delete
+    upd = client.put(f"/api/reviews/{rv_id}", json={"review_text": "Still incredible!"}, headers=alex)
     assert upd.status_code == 200
     assert upd.json()["review_text"] == "Still incredible!"
-    assert client.delete(f"/api/reviews/{rv_id}", headers=owen).status_code == 204
+    assert client.delete(f"/api/reviews/{rv_id}", headers=alex).status_code == 204
 
     # Skip log upsert & remove
     sk = client.post(f"/api/movies/{movie_id}/skips", json={"reason": "Seen it recently"}, headers=jess)
     assert sk.status_code == 200
-    assert client.get(f"/api/movies/{movie_id}/skips", headers=owen).json()[0]["reason"] == "Seen it recently"
+    assert client.get(f"/api/movies/{movie_id}/skips", headers=alex).json()[0]["reason"] == "Seen it recently"
     assert client.delete(f"/api/movies/{movie_id}/skips", headers=jess).status_code == 204
 
 
 def test_tmdb_unconfigured_fallback(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@movienight.local", "adminpass123")
-    resp = client.get("/api/movies/tmdb/search?query=Dune", headers=owen)
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    resp = client.get("/api/movies/tmdb/search?query=Dune", headers=alex)
     assert resp.status_code == 200
     assert resp.json()["configured"] is False
     assert resp.json()["results"] == []
 
 
 def test_profile_and_settings_update(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@movienight.local", "adminpass123")
-    prof = client.put("/api/profile", json={"display_name": "Owen J", "avatar_color": "#22c55e"}, headers=owen)
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    prof = client.put("/api/profile", json={"display_name": "Alex J", "avatar_color": "#22c55e"}, headers=alex)
     assert prof.status_code == 200
-    assert prof.json()["display_name"] == "Owen J"
+    assert prof.json()["display_name"] == "Alex J"
 
     prefs = client.put(
         "/api/profile/settings",
         json={"notification_new_movies": False, "notification_new_reviews": True},
-        headers=owen,
+        headers=alex,
     )
     assert prefs.status_code == 200
     assert prefs.json()["notification_new_movies"] is False
@@ -225,7 +225,7 @@ def test_profile_and_settings_update(client: TestClient, admin_user: User):
     pw = client.put(
         "/api/profile/password",
         json={"current_password": "adminpass123", "new_password": "newpassword123"},
-        headers=owen,
+        headers=alex,
     )
     assert pw.status_code == 200
     login_headers(client, "admin@movienight.local", "newpassword123")

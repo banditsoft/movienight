@@ -47,6 +47,25 @@
           />
         </div>
       </div>
+
+      <div>
+        <label for="movies-per-page" class="block text-xs font-medium text-slate-300 mb-2">
+          Movies per page
+        </label>
+        <select
+          id="movies-per-page"
+          :value="moviesStore.pageSize"
+          class="w-full max-w-xs rounded-xl bg-navy-900 border border-navy-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+          @change="onPageSizeChange"
+        >
+          <option v-for="size in PAGE_SIZE_OPTIONS" :key="size" :value="size">
+            {{ size }} movies per page
+          </option>
+        </select>
+        <p class="text-[11px] text-slate-400 mt-1.5">
+          Applies immediately to your shared movie list on this device.
+        </p>
+      </div>
     </section>
 
     <!-- Profile -->
@@ -368,6 +387,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useMembersStore } from '@/stores/members'
+import { PAGE_SIZE_OPTIONS, useMoviesStore } from '@/stores/movies'
 import { ACCENT_OPTIONS, useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
 import type { PickerSettingsResponse, PushStatusResponse, User, UserSettings } from '@/types'
@@ -382,6 +402,7 @@ import {
 const auth = useAuthStore()
 const router = useRouter()
 const membersStore = useMembersStore()
+const moviesStore = useMoviesStore()
 const themeStore = useThemeStore()
 const toast = useToastStore()
 
@@ -390,6 +411,18 @@ const modeOptions: { id: ThemeMode; label: string; icon: typeof Moon }[] = [
   { id: 'light', label: 'Light', icon: Sun },
   { id: 'system', label: 'System', icon: Monitor },
 ]
+
+async function onPageSizeChange(event: Event) {
+  const target = event.target as HTMLSelectElement
+  const next = Number(target.value)
+  if (!Number.isFinite(next)) return
+  try {
+    await moviesStore.setPageSize(next)
+    toast.success(`Showing ${next} movies per page`)
+  } catch {
+    toast.error('Could not update movies per page')
+  }
+}
 
 const profile = reactive({
   display_name: auth.user?.display_name || '',

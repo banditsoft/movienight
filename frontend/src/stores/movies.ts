@@ -12,11 +12,28 @@ import type {
 
 export type MovieStatusFilter = 'all' | 'watched' | 'unwatched'
 
+const PAGE_SIZE_KEY = 'movienight_page_size'
+export const PAGE_SIZE_OPTIONS = [8, 12, 16, 24, 50, 100] as const
+const DEFAULT_PAGE_SIZE = 16
+
+function loadSavedPageSize(): number {
+  try {
+    const raw = window.localStorage.getItem(PAGE_SIZE_KEY)
+    const parsed = raw ? Number(raw) : NaN
+    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 100) {
+      return parsed
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_PAGE_SIZE
+}
+
 export const useMoviesStore = defineStore('movies', () => {
   const items = ref<MovieSummary[]>([])
   const total = ref(0)
   const page = ref(1)
-  const pageSize = ref(8)
+  const pageSize = ref(loadSavedPageSize())
   const totalPages = ref(1)
   const counts = ref<MovieCounts>({ all: 0, watched: 0, unwatched: 0 })
   const search = ref('')
@@ -65,6 +82,18 @@ export const useMoviesStore = defineStore('movies', () => {
   async function setPage(nextPage: number): Promise<void> {
     if (nextPage < 1 || nextPage > totalPages.value) return
     page.value = nextPage
+    await fetchMovies()
+  }
+
+  async function setPageSize(nextSize: number): Promise<void> {
+    const clamped = Math.max(1, Math.min(100, Math.round(nextSize)))
+    pageSize.value = clamped
+    page.value = 1
+    try {
+      window.localStorage.setItem(PAGE_SIZE_KEY, String(clamped))
+    } catch {
+      // ignore storage errors
+    }
     await fetchMovies()
   }
 
@@ -124,6 +153,7 @@ export const useMoviesStore = defineStore('movies', () => {
     setFilter,
     setSearch,
     setPage,
+    setPageSize,
     toggleWatched,
     addManualMovie,
     importTMDBMovie,

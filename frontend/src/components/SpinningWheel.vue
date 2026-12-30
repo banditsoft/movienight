@@ -7,13 +7,10 @@
       />
     </div>
 
-    <!-- SVG Wheel -->
-    <div class="relative w-72 h-72 sm:w-80 sm:h-80 md:w-96 md:h-96">
-      <svg
-        viewBox="0 0 360 360"
-        class="w-full h-full drop-shadow-2xl"
-        :style="wheelStyle"
-      >
+    <!-- SVG Wheel (shadow on static wrapper; transform on GPU-composited child) -->
+    <div class="relative w-72 h-72 sm:w-80 sm:h-80 md:w-96 md:h-96 rounded-full shadow-2xl">
+      <div class="w-full h-full will-change-transform" :style="wheelStyle">
+        <svg viewBox="0 0 360 360" class="w-full h-full">
         <defs>
           <filter id="wheelShadow" x="-10%" y="-10%" width="120%" height="120%">
             <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#000" flood-opacity="0.35" />
@@ -184,13 +181,14 @@
         <!-- Center hub -->
         <circle cx="180" cy="180" r="26" fill="#0f172a" stroke="#e2e8f0" stroke-width="3" />
         <circle cx="180" cy="180" r="8" fill="#fbbf24" />
-      </svg>
+        </svg>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 
 export interface WheelSliceItem {
   key: string | number
@@ -209,7 +207,7 @@ const props = withDefaults(
     initialRemainingMs?: number | null
   }>(),
   {
-    durationMs: 6000,
+    durationMs: 7500,
     initialRemainingMs: null,
   }
 )
@@ -233,9 +231,8 @@ const R = 168
 
 const uid = Math.random().toString(36).slice(2, 8)
 const rotation = ref(0)
-const isAnimating = ref(false)
-const activeDuration = ref(props.durationMs)
 const failedPosters = ref<Set<string | number>>(new Set())
+let rafId: number | null = null
 
 function hasPoster(item: WheelSliceItem): boolean {
   return Boolean(item.posterUrl) && !failedPosters.value.has(item.key)
@@ -366,24 +363,48 @@ function computeTargetRotation(targetIdx: number, baseRot: number, extraTurns = 
 }
 
 const wheelStyle = computed(() => ({
-  transform: `rotate(${rotation.value}deg)`,
-  transition: isAnimating.value
-    ? `transform ${activeDuration.value}ms cubic-bezier(0.2, 0.65, 0.25, 1)`
-    : 'none',
+  transform: `rotate(${rotation.value.toFixed(3)}deg) translateZ(0)`,
 }))
+
+function cancelAnimation() {
+  if (rafId !== null) {
+    window.cancelAnimationFrame(rafId)
+    rafId = null
+  }
+}
 
 watch(
   () => props.spinTrigger,
   (val) => {
     if (!val || props.winnerIndex === null || props.items.length === 0) return
+    cancelAnimation()
     const ms =
       props.initialRemainingMs && props.initialRemainingMs > 200
         ? props.initialRemainingMs
         : props.durationMs
-    activeDuration.value = ms
-    isAnimating.value = true
-    const extraTurns = ms >= 3500 ? 9 : 4
-    rotation.value = computeTargetRotation(props.winnerIndex, rotation.value, extraTurns)
+    const startRot = rotation.value
+    const extraTurns = ms >= 3500 ? 8 : 3
+    const targetRot = computeTargetRotation(props.winnerIndex, startRot, extraTurns)
+    const deltaRot = targetRot - startRot
+    const startTime = performance.now()
+
+    const step = (now: number) => {
+      const elapsed = now - startTime
+      const t = Math.min(1, elapsed / ms)
+      // Quadratic ease-out: keeps strong visible rotation through seconds 4–6
+      const eased = 1 - Math.pow(1 - t, 2)
+      rotation.value = startRot + deltaRot * eased
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(step)
+      } else {
+        rotation.value = targetRot
+        rafId = null
+      }
+    }
+
+    rafId = window.requestAnimationFrame(step)
   }
 )
+
+onUnmounted(cancelAnimation)
 </script>

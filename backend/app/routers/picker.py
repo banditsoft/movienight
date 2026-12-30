@@ -31,7 +31,7 @@ router = APIRouter(prefix="/picker", tags=["Picker"])
 
 MAX_NOMINATIONS_KEY = "picker_max_nominations"
 DEFAULT_MAX_NOMINATIONS = 1
-SPIN_DURATION_MS = 6000
+SPIN_DURATION_MS = 7500
 
 
 class PickerConnectionManager:

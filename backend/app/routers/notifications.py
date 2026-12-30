@@ -18,6 +18,7 @@ from app.schemas import (
 )
 from app.services.helpers import user_to_brief
 from app.services.notifications import send_web_push_to_users
+from app.services.secrets import get_or_create_vapid_keys
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -113,11 +114,14 @@ def clear_notifications(
 # --- Web Push (VAPID) ---
 
 @router.get("/push/vapid-public-key", response_model=PushPublicKeyResponse)
-def get_vapid_public_key(_current_user: User = Depends(get_current_user)):
-    settings = get_settings()
-    if not settings.web_push_configured:
+def get_vapid_public_key(
+    _current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    pub_key, priv_key = get_or_create_vapid_keys(session)
+    if not pub_key or not priv_key:
         return PushPublicKeyResponse(configured=False, public_key=None)
-    return PushPublicKeyResponse(configured=True, public_key=settings.vapid_public_key.strip())
+    return PushPublicKeyResponse(configured=True, public_key=pub_key)
 
 
 @router.get("/push/status", response_model=PushStatusResponse)
@@ -125,12 +129,12 @@ def get_push_status(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    settings = get_settings()
+    pub_key, priv_key = get_or_create_vapid_keys(session)
     count = session.exec(
         select(func.count(PushSubscription.id)).where(PushSubscription.user_id == current_user.id)
     ).one()
     return PushStatusResponse(
-        configured=settings.web_push_configured,
+        configured=bool(pub_key and priv_key),
         subscription_count=int(count or 0),
     )
 
@@ -142,11 +146,11 @@ def subscribe_push(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    settings = get_settings()
-    if not settings.web_push_configured:
+    pub_key, priv_key = get_or_create_vapid_keys(session)
+    if not pub_key or not priv_key:
         raise HTTPException(
             status_code=503,
-            detail="Web push notifications are not configured on the server (missing VAPID keys).",
+            detail="Web push notifications are not available on the server.",
         )
 
     user_agent = (request.headers.get("user-agent") or "")[:255] or None
@@ -196,11 +200,11 @@ def test_push(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    settings = get_settings()
-    if not settings.web_push_configured:
+    pub_key, priv_key = get_or_create_vapid_keys(session)
+    if not pub_key or not priv_key:
         raise HTTPException(
             status_code=503,
-            detail="Web push notifications are not configured on the server.",
+            detail="Web push notifications are not available on the server.",
         )
     if current_user.id is None:
         return {"sent": 0}

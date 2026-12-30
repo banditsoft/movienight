@@ -1,7 +1,9 @@
 """Movie Night - FastAPI entry point."""
+import logging
 import re
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 
@@ -9,26 +11,31 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 
 from app.core.config import get_settings
+from app.core.database import engine
 from app.routers import auth, invites, movies, notifications, ratings, reviews, skips, users
+from app.services.secrets import init_app_secrets
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 
-_INSECURE_SECRET_KEYS = {
-    "",
-    "dev-only-insecure-secret-key-change-in-production",
-    "change_this_to_a_long_random_secret_key",
-}
-if not settings.debug and settings.secret_key.strip() in _INSECURE_SECRET_KEYS:
-    raise RuntimeError(
-        "SECRET_KEY must be set to a strong random value in production "
-        "(generate with: openssl rand -hex 32). Set DEBUG=true only for local development."
-    )
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        with Session(engine) as session:
+            init_app_secrets(session)
+    except Exception as exc:
+        logger.warning("Could not initialize persisted app secrets on startup: %s", exc)
+    yield
+
 
 app = FastAPI(
     title=settings.app_name,
     version="1.0.0",
+    lifespan=lifespan,
     docs_url="/api/docs" if settings.debug else None,
     redoc_url="/api/redoc" if settings.debug else None,
     openapi_url="/api/openapi.json" if settings.debug else None,

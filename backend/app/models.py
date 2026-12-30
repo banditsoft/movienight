@@ -167,3 +167,13 @@ class PushSubscription(SQLModel, table=True):
     auth: str = Field(max_length=255)
     user_agent: Optional[str] = Field(default=None, max_length=255)
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class AppSecret(SQLModel, table=True):
+    """Auto-generated server secrets persisted in Postgres when env vars are unset."""
+    __tablename__ = "app_secrets"
+
+    key: str = Field(primary_key=True, max_length=64)
+    value: str = Field(max_length=2048)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)

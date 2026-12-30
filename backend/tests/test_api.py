@@ -372,16 +372,58 @@ def test_notifications_and_push_status(client: TestClient, admin_user: User):
     assert client.delete("/api/notifications", headers=alex).status_code == 204
     assert client.get("/api/notifications", headers=alex).json()["items"] == []
 
-    # Web Push endpoints report unconfigured cleanly when VAPID keys are absent
+    # Web Push status endpoint responds cleanly (auto-generated keys when py_vapid is installed, else unconfigured)
     key_resp = client.get("/api/notifications/push/vapid-public-key", headers=alex)
     assert key_resp.status_code == 200
-    assert key_resp.json() == {"configured": False, "public_key": None}
     status_resp = client.get("/api/notifications/push/status", headers=alex)
     assert status_resp.status_code == 200
-    assert status_resp.json() == {"configured": False, "subscription_count": 0}
-    sub_resp = client.post(
-        "/api/notifications/push/subscribe",
-        json={"endpoint": "https://push.example/sub", "keys": {"p256dh": "abc", "auth": "def"}},
-        headers=alex,
-    )
-    assert sub_resp.status_code == 503
+    assert status_resp.json()["subscription_count"] == 0
+    assert status_resp.json()["configured"] == key_resp.json()["configured"]
+    if key_resp.json()["configured"]:
+        assert key_resp.json()["public_key"]
+        sub_resp = client.post(
+            "/api/notifications/push/subscribe",
+            json={"endpoint": "https://push.example/sub", "keys": {"p256dh": "abc", "auth": "def"}},
+            headers=alex,
+        )
+        assert sub_resp.status_code == 201
+        assert client.get("/api/notifications/push/status", headers=alex).json()["subscription_count"] == 1
+        assert client.request(
+            "DELETE",
+            "/api/notifications/push/subscribe",
+            json={"endpoint": "https://push.example/sub"},
+            headers=alex,
+        ).status_code == 204
+    else:
+        sub_resp = client.post(
+            "/api/notifications/push/subscribe",
+            json={"endpoint": "https://push.example/sub", "keys": {"p256dh": "abc", "auth": "def"}},
+            headers=alex,
+        )
+        assert sub_resp.status_code == 503
+
+
+def test_app_secrets_auto_generation_and_env_override(session, monkeypatch):
+    from app.core.config import get_settings
+    from app.services.secrets import get_or_create_secret_key, reset_secret_caches
+
+    # Blank env -> generates strong key once and reuses it from DB
+    monkeypatch.setenv("SECRET_KEY", "")
+    get_settings.cache_clear()
+    reset_secret_caches()
+    first = get_or_create_secret_key(session)
+    assert len(first) == 64
+    reset_secret_caches()
+    second = get_or_create_secret_key(session)
+    assert second == first
+
+    # Explicit env override wins without mutating DB
+    monkeypatch.setenv("SECRET_KEY", "custom-explicit-override-secret-key")
+    get_settings.cache_clear()
+    reset_secret_caches()
+    assert get_or_create_secret_key(session) == "custom-explicit-override-secret-key"
+
+    # Restore test default
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-for-pytest-only")
+    get_settings.cache_clear()
+    reset_secret_caches()

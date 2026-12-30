@@ -11,6 +11,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.models import User
+from app.services.secrets import get_secret_key
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=True)
 
@@ -40,13 +41,13 @@ def create_access_token(user_id: int, expires_minutes: Optional[int] = None) -> 
         "iat": int(now.timestamp()),
         "exp": int((now + expire_delta).timestamp()),
     }
-    return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
+    return jwt.encode(payload, get_secret_key(), algorithm=settings.algorithm)
 
 
 def decode_access_token(token: str) -> Optional[int]:
     settings = get_settings()
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(token, get_secret_key(), algorithms=[settings.algorithm])
         sub = payload.get("sub")
         if sub is None:
             return None

@@ -19,9 +19,9 @@
 
 #### Notifications (Stage 6)
 - [x] In-app notifications (`notifications` table, Alembic `003_notifications`, `/notifications` view, sidebar/mobile unread badges, triggers wired to `user_settings` toggles; blind-rating safe)
-- [x] Optional PWA Web Push support (`push_subscriptions` table, VAPID env vars, `pywebpush`, `/sw.js` service worker, Settings enable/disable/test controls)
-- [ ] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `notifications` branch end-to-end
-- [ ] Optional: generate VAPID keys and enable `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` in production `.env`
+- [x] Optional PWA Web Push support (`push_subscriptions` table, VAPID env overrides, `pywebpush`, `/sw.js` service worker, Settings enable/disable/test controls)
+- [x] Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`, Alembic `004_app_secrets`) when `.env` overrides are blank
+- [ ] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `beta` branch end-to-end
 - [ ] Optional: email notification delivery (not yet implemented)
 
 #### Finalisation & Extras (Future)

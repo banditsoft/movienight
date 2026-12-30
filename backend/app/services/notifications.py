@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 
 from app.core.config import get_settings
 from app.models import Movie, Notification, PushSubscription, Rating, User, UserSettings, utcnow
+from app.services.secrets import get_or_create_vapid_keys
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,8 @@ def send_web_push_to_users(
     expired (404 / 410) subscriptions automatically.
     """
     settings = get_settings()
-    if not settings.web_push_configured:
+    _pub_key, priv_key = get_or_create_vapid_keys(session)
+    if not priv_key:
         return 0
 
     id_list = list(set(user_ids))
@@ -94,7 +96,7 @@ def send_web_push_to_users(
                     "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
                 },
                 data=payload,
-                vapid_private_key=settings.vapid_private_key.strip(),
+                vapid_private_key=priv_key,
                 vapid_claims=vapid_claims,
             )
             sent += 1

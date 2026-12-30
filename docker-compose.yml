@@ -23,7 +23,7 @@ services:
       - "${PORT:-3001}:8000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-movienight}:${POSTGRES_PASSWORD:-movienight_dev_secret}@db:5432/${POSTGRES_DB:-movienight}
-      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key-change-in-production}
+      SECRET_KEY: ${SECRET_KEY:-}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}

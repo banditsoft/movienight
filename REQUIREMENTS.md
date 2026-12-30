@@ -1,7 +1,7 @@
 # Movie Night
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.7
+**Document version:** 2.8
 **Last updated:** 30 December 2026
 
 ---
@@ -257,6 +257,7 @@ Database models for all entities:
 - `skip_logs` (id, user_id, movie_id, reason [<=140], skipped_at) — unique `(user_id, movie_id)`
 - `notifications` (id, user_id, actor_user_id, movie_id, type [`new_movie` | `new_rating` | `new_review`], title [<=140], body [<=280], link, is_read, created_at)
 - `push_subscriptions` (id, user_id, endpoint, p256dh, auth, user_agent, created_at) — unique `endpoint`
+- `app_secrets` (key, value, created_at, updated_at) — stores auto-generated `SECRET_KEY` and VAPID key pair when env overrides are unset
 
 ### Future Enhancement Tables
 - Groups, Group_Members, Events, User_Events
@@ -359,7 +360,7 @@ Application security measures:
 
 ### Data Protection
 - Password hashing with `bcrypt`
-- Startup guard refusing weak or placeholder `SECRET_KEY` values when `DEBUG=false`
+- Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`) when env overrides are unset; env vars always take precedence
 - SQL injection prevention (parameterized queries via SQLModel/SQLAlchemy)
 - Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`)
 - In-memory rate limiting (20 requests / 60s window per IP) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, `/api/auth/reset-password*`, and `/api/invites/validate/*` (uses `X-Forwarded-For` when present; assumes deployment behind a trusted reverse proxy)
@@ -403,8 +404,9 @@ Docker Compose deployment configuration:
 
 ### Environment Variables
 See `.env.example` for full documentation:
-- **Required for production:** `POSTGRES_PASSWORD`, `SECRET_KEY`, `APP_BASE_URL`, `CORS_ORIGINS` (defaults to `APP_BASE_URL` when blank)
-- **Optional:** `TMDB_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional Web Push), `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
+- **Required for production:** `POSTGRES_PASSWORD`, `APP_BASE_URL`, `CORS_ORIGINS` (defaults to `APP_BASE_URL` when blank)
+- **Optional overrides (auto-generated in DB if blank):** `SECRET_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+- **Optional:** `TMDB_API_KEY`, `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
 - **Branding:** `SIDEBAR_HEADING` (default `Movie Night`), `MOVIE_LIST_HEADING` (default `Shared Movie List`), `SIDEBAR_LOGO_URL`
 - **Database & Debug:** `POSTGRES_DB`, `POSTGRES_USER`, `DEBUG` (default `false`; gates `/api/docs` and weak `SECRET_KEY` check)
 

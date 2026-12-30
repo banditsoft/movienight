@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql://movienight:movienight_dev_secret@db:5432/movienight"
 
-    # Auth / JWT
-    secret_key: str = "dev-only-insecure-secret-key-change-in-production"
+    # Auth / JWT (optional override; auto-generated and stored in DB when blank)
+    secret_key: str = ""
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
 

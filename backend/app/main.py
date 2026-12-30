@@ -15,7 +15,7 @@ from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.core.database import get_engine
-from app.routers import auth, backup, invites, movies, notifications, picker, ratings, reviews, skips, users
+from app.routers import auth, backup, email, invites, movies, notifications, picker, ratings, reviews, skips, users
 from app.services.secrets import init_app_secrets
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,7 @@ app.add_middleware(
 API_PREFIX = "/api"
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(backup.router, prefix=API_PREFIX)
+app.include_router(email.router, prefix=API_PREFIX)
 app.include_router(invites.router, prefix=API_PREFIX)
 app.include_router(movies.router, prefix=API_PREFIX)
 app.include_router(notifications.router, prefix=API_PREFIX)

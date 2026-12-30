@@ -27,6 +27,7 @@ A self-hosted app for you and your friends to run a movie club together. Build a
    - **`POSTGRES_PASSWORD`** — generate with `openssl rand -hex 24`.
    - **`APP_BASE_URL`** and **`CORS_ORIGINS`** — set to the URL where members access the app (for local testing: `http://localhost:3001`).
    - **`TMDB_API_KEY`** *(optional)* — enables TMDB movie search and import; leave blank for manual entry only.
+   - **`SMTP_*`** *(optional)* — points at an already-accessible SMTP mail relay (e.g. a local LAN/host relay on port `25` with `SMTP_USE_TLS=false`, or an external relay on `587`/`465`) to automatically email invite links and 24-hour password reset links. **Requires an accessible mail relay to work** — leave `SMTP_HOST` blank to run without email; copyable links, in-app notifications, and Web Push all work normally without it.
    - **`PORT`** *(optional, default `3001`)* — host port exposed by the `movienight` container.
    - **`SIDEBAR_HEADING`**, **`MOVIE_LIST_HEADING`**, **`SIDEBAR_LOGO_URL`** *(optional)* — customize branding on container restart (no rebuild needed).
    - **`DEBUG`** *(optional, default `false`)* — set `true` only for local dev to enable `/api/docs`, `/api/redoc`, and `/api/openapi.json` and bypass the weak `SECRET_KEY` startup check.
@@ -79,7 +80,7 @@ cd frontend && npm run typecheck && npm run build
 - Port `3001` is mapped by default (`${PORT:-3001}:8000`) because port `3000` is reserved on the host. When placing behind a reverse proxy (e.g., Nginx Proxy Manager), point it to `http://<server-ip>:<PORT>`.
 - Database data is stored in the Docker named volume `movienight_db_data` (not inside the repo).
 - FastAPI serves both `/api/*` and the compiled Vue SPA from the single `movienight` container, with basic security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and in-memory rate limiting (20 req / 60s per IP on login, register, setup, password reset, and invite validation).
-- Stage 6–7 items (notification delivery, Groups/Events/RSVP, PWA service worker, spinning wheel) are deferred; see `REQUIREMENTS.md` for details.
+- Stage 6–7 items (optional email notification delivery, PWA offline caching) are deferred; see `REQUIREMENTS.md` for details.
 
 ## Tech Stack
 

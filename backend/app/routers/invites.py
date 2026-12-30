@@ -11,12 +11,13 @@ from app.core.database import get_session
 from app.core.security import require_admin
 from app.models import Invite, User, utcnow
 from app.schemas import InviteCreate, InviteOut, InviteValidationOut
+from app.services.email import send_invite_email
 from app.services.helpers import user_to_brief
 
 router = APIRouter(prefix="/invites", tags=["Invites"])
 
 
-def _invite_out(invite: Invite, inviter: User) -> InviteOut:
+def _invite_out(invite: Invite, inviter: User, *, email_sent: bool = False) -> InviteOut:
     settings = get_settings()
     now = utcnow()
     base = settings.app_base_url.rstrip("/")
@@ -31,6 +32,7 @@ def _invite_out(invite: Invite, inviter: User) -> InviteOut:
         used_at=invite.used_at,
         is_expired=invite.used_at is None and invite.expires_at < now,
         is_used=invite.used_at is not None,
+        email_sent=email_sent,
         created_at=invite.created_at,
     )
 
@@ -96,7 +98,20 @@ def create_invite(
     session.add(invite)
     session.commit()
     session.refresh(invite)
-    return _invite_out(invite, admin)
+
+    base = settings.app_base_url.rstrip("/")
+    invite_url = f"{base}/register?token={invite.token}"
+    email_sent = False
+    if invite.email and settings.smtp_configured:
+        email_sent, _ = send_invite_email(
+            to_email=invite.email,
+            display_name=invite.display_name,
+            inviter_name=admin.display_name,
+            invite_url=invite_url,
+            expires_at=invite.expires_at,
+        )
+
+    return _invite_out(invite, admin, email_sent=email_sent)
 
 
 @router.delete("/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)

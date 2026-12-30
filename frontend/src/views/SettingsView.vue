@@ -338,6 +338,49 @@
       </div>
     </section>
 
+    <!-- Admin: Email / SMTP -->
+    <section
+      v-if="auth.isAdmin"
+      class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4"
+    >
+      <div>
+        <h2 class="text-lg font-bold text-white">Email / SMTP (Admin)</h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Optional. Requires an accessible SMTP mail relay configured via environment variables
+          (<code class="font-mono">SMTP_HOST</code>, <code class="font-mono">SMTP_FROM_EMAIL</code>).
+          Without SMTP, the app works fully with copyable invite and password reset links.
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl bg-navy-900 border border-navy-700/70 px-4 py-3">
+        <div class="text-sm">
+          <div class="flex items-center gap-2 font-medium text-white">
+            <Mail class="h-4 w-4 text-slate-300" />
+            <span>{{ emailStatus?.configured ? 'SMTP relay configured' : 'SMTP not configured' }}</span>
+          </div>
+          <p v-if="emailStatus?.configured" class="text-xs text-slate-400 mt-0.5">
+            {{ emailStatus.host }}:{{ emailStatus.port }} · From {{ emailStatus.from_email }}
+            ({{ emailStatus.use_ssl ? 'SSL/TLS' : emailStatus.use_tls ? 'STARTTLS' : 'Plain' }})
+          </p>
+          <p v-else class="text-xs text-slate-400 mt-0.5">
+            Set <code class="font-mono">SMTP_HOST</code> and <code class="font-mono">SMTP_FROM_EMAIL</code>
+            in <code class="font-mono">.env</code> to automatically email invite and password reset links.
+          </p>
+        </div>
+
+        <button
+          v-if="emailStatus?.configured"
+          type="button"
+          :disabled="sendingTestEmail"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50 shrink-0"
+          @click="sendTestEmail"
+        >
+          <Mail class="h-4 w-4" />
+          {{ sendingTestEmail ? 'Sending...' : 'Send Test Email' }}
+        </button>
+      </div>
+    </section>
+
     <!-- Admin: Movie Night Picker Settings -->
     <section
       v-if="auth.isAdmin"
@@ -397,7 +440,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { AlertTriangle, Download, Monitor, Moon, Sun, Trash2, Upload } from 'lucide-vue-next'
+import { AlertTriangle, Download, Mail, Monitor, Moon, Sun, Trash2, Upload } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -405,7 +448,7 @@ import { useMembersStore } from '@/stores/members'
 import { PAGE_SIZE_OPTIONS, useMoviesStore } from '@/stores/movies'
 import { ACCENT_OPTIONS, useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
-import type { PickerSettingsResponse, PushStatusResponse, User, UserSettings } from '@/types'
+import type { EmailStatusResponse, PickerSettingsResponse, PushStatusResponse, User, UserSettings } from '@/types'
 import { AVATAR_COLORS } from '@/utils/avatar'
 import {
   getExistingPushSubscription,
@@ -482,6 +525,9 @@ const pickerMaxNominations = ref(1)
 const savingPickerSettings = ref(false)
 const clearingPickerHistory = ref(false)
 
+const emailStatus = ref<EmailStatusResponse | null>(null)
+const sendingTestEmail = ref(false)
+
 const preferenceItems: { key: keyof UserSettings; title: string; desc: string }[] = [
   { key: 'notification_new_movies', title: 'New movies added', desc: 'Alert when a member adds a movie to the list.' },
   { key: 'notification_new_ratings', title: 'New ratings', desc: 'Alert when someone rates a movie you have rated.' },
@@ -515,6 +561,25 @@ async function loadSettings() {
     } catch {
       // Keep default
     }
+
+    try {
+      const { data } = await api.get<EmailStatusResponse>('/admin/email/status')
+      emailStatus.value = data
+    } catch {
+      emailStatus.value = null
+    }
+  }
+}
+
+async function sendTestEmail() {
+  sendingTestEmail.value = true
+  try {
+    const { data } = await api.post<{ ok: boolean; sent_to: string }>('/admin/email/test')
+    toast.success(`Test email sent to ${data.sent_to}`)
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to send test email'))
+  } finally {
+    sendingTestEmail.value = false
   }
 }
 

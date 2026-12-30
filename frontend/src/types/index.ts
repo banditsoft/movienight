@@ -30,6 +30,7 @@ export interface Invite {
   used_at: string | null
   is_expired: boolean
   is_used: boolean
+  email_sent?: boolean
   created_at: string
 }
 
@@ -218,6 +219,15 @@ export interface PushPublicKeyResponse {
 export interface PushStatusResponse {
   configured: boolean
   subscription_count: number
+}
+
+export interface EmailStatusResponse {
+  configured: boolean
+  host: string | null
+  port: number | null
+  from_email: string | null
+  use_tls: boolean
+  use_ssl: boolean
 }
 
 export interface PickerParticipant {

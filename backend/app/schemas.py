@@ -118,6 +118,7 @@ class InviteOut(BaseModel):
     used_at: Optional[datetime] = None
     is_expired: bool = False
     is_used: bool = False
+    email_sent: bool = False
     created_at: datetime
 
 
@@ -418,6 +419,16 @@ class PasswordResetLinkOut(BaseModel):
     token: str
     reset_url: str
     expires_at: datetime
+    email_sent: bool = False
+
+
+class EmailStatusOut(BaseModel):
+    configured: bool
+    host: Optional[str] = None
+    port: Optional[int] = None
+    from_email: Optional[str] = None
+    use_tls: bool = True
+    use_ssl: bool = False
 
 
 class PasswordResetValidationOut(BaseModel):

@@ -19,31 +19,28 @@
 3. [Authentication & Authorization](#authentication--authorization)
 4. [Admin Panel](#admin-panel)
 5. [Movie Management](#movie-management)
-6. [Club Events & Movie Nights](#club-events--movie-nights)
-7. [Invitation System](#invitation-system)
-8. [Group Management](#group-management)
-9. [Review System](#review-system)
-10. [User Profile & Ratings](#user-profile--ratings)
-11. [Database Schema](#database-schema)
-12. [API Documentation](#api-documentation)
-13. [Frontend Specifications](#frontend-specifications)
-14. [Error Handling & Validation](#error-handling--validation)
-15. [Security Requirements](#security-requirements)
-16. [Performance & Scalability](#performance--scalability)
-17. [Deployment & Infrastructure](#deployment--infrastructure)
-18. [Not Doing (Out of Scope)](#not-doing-out-of-scope)
+6. [Invitation System](#invitation-system)
+7. [Review System](#review-system)
+8. [User Profile & Ratings](#user-profile--ratings)
+9. [Database Schema](#database-schema)
+10. [API Documentation](#api-documentation)
+11. [Frontend Specifications](#frontend-specifications)
+12. [Error Handling & Validation](#error-handling--validation)
+13. [Security Requirements](#security-requirements)
+14. [Performance & Scalability](#performance--scalability)
+15. [Deployment & Infrastructure](#deployment--infrastructure)
+16. [Not Doing (Out of Scope)](#not-doing-out-of-scope)
 
 ---
 
 ## Core Entities
 
-The application manages five core entities with comprehensive CRUD operations:
+The application manages three core entities with comprehensive CRUD operations:
 
 ### Users
 - Registration with email/password authentication
 - Profile management (display name, avatar color)
 - Rating history and movie preferences
-- Membership in groups and club events
 - Notifications
 
 ### Movies
@@ -52,23 +49,9 @@ The application manages five core entities with comprehensive CRUD operations:
 - User reviews (max 140 chars) and blind ratings (1–10 IMDb-style)
 - Independent per-user watch status tracking (submitting a rating defaults to marking the movie as watched, `mark_watched: true`, and watched state can still be toggled independently at any time)
 
-### Groups
-- Private or public club groups
-- Group settings and permissions
-- Group member management
-- Group events and discussions
-
-### Events
-- Movie night scheduling
-- RSVP functionality with expiration handling
-- Event details and descriptions
-- Integration with calendar systems
-
 ### Comments/Reviews
-- Short user reviews on movies (max 140 characters, one per user per movie)
+- Short user reviews on movies (max 140 characters, one per user per movie; admin delete supported)
 - Rating system (**1–10 scale**, IMDb-style) with server-side blind-rating reveal
-- Comment threading for discussions (future enhancement)
-- Review moderation by admins (admin delete supported; broader workflow future enhancement)
 
 ---
 
@@ -108,7 +91,6 @@ The application implements secure authentication and authorization:
 - Guest access (limited viewing)
 - User access (full features)
 - Admin access (management tools)
-- Group member permissions
 
 ---
 
@@ -125,8 +107,6 @@ The admin panel provides system-wide management:
 ### Admin Features
 - User management (create, ban, reset passwords)
 - Database backup & restore (admin-only JSON export/import in Settings, including `app_secrets` with a security warning; one-time disaster-recovery restore on `/setup`)
-- Event approval/rejection
-- Review moderation
 
 ---
 
@@ -154,24 +134,6 @@ Comprehensive movie management capabilities:
 
 ---
 
-## Club Events & Movie Nights
-
-Event management for movie nights:
-
-### Event Creation
-- Title, date, time, location
-- Description and movie selection
-- RSVP limits and requirements
-- Event status (planned, confirmed, completed)
-
-### RSVP Management
-- Join/leave event functionality
-- Confirmation tracking
-- Expiration handling for unconfirmed RSVPs
-- Email notification placeholders
-
----
-
 ## Invitation System
 
 Email invitations and guest management:
@@ -190,38 +152,15 @@ Email invitations and guest management:
 
 ---
 
-## Group Management
-
-Club group and community features:
-
-### Group CRUD
-- Create, read, update, delete groups
-- Public/private settings
-- Member management
-- Group description and settings
-
-### Group Features
-- Discussion threads
-- Shared movie lists
-- Event creation within groups
-- Group announcements
-
----
-
 ## Review System
 
 User reviews and ratings:
 
 ### Review Creation
 - Title, content, rating for each review
-- Associated movie or event
+- Associated movie
 - Timestamp of review
 - Edit/delete functionality
-
-### Review Moderation
-- Admin review approval workflow
-- Flagging inappropriate content
-- Spam detection integration
 - Rating system enforcement
 
 ---
@@ -259,9 +198,6 @@ Database models for all entities:
 - `notifications` (id, user_id, actor_user_id, movie_id, type [`new_movie` | `new_rating` | `new_review`], title [<=140], body [<=280], link, is_read, created_at)
 - `push_subscriptions` (id, user_id, endpoint, p256dh, auth, user_agent, created_at) — unique `endpoint`
 - `app_secrets` (key, value, created_at, updated_at) — stores auto-generated `SECRET_KEY` and VAPID key pair when env overrides are unset
-
-### Future Enhancement Tables
-- Groups, Group_Members, Events, User_Events
 
 ---
 
@@ -304,12 +240,12 @@ Backend RESTful API specifications:
 - `POST /api/notifications/push/subscribe`, `DELETE /api/notifications/push/subscribe`, `POST /api/notifications/push/test`
 - `GET /api/admin/backup/export` (admin only; downloads versioned JSON backup of all tables including `app_secrets`)
 - `POST /api/admin/backup/import` (admin only; validates and atomically restores JSON backup, 25 MB limit)
+- `GET /api/admin/email/status`, `POST /api/admin/email/test` (admin only; checks optional SMTP relay status and sends a test email)
 
 > Interactive OpenAPI docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) are enabled only when `DEBUG=true`.
 
 ### Future Enhancement Endpoints
 - Password reset flow (`/auth/forgot-password`, `/auth/reset-password`)
-- Groups and Events/RSVP endpoints
 
 ---
 
@@ -411,6 +347,7 @@ See `.env.example` for full documentation:
 - **Required for production:** `POSTGRES_PASSWORD`, `APP_BASE_URL`, `CORS_ORIGINS` (defaults to `APP_BASE_URL` when blank)
 - **Optional overrides (auto-generated in DB if blank):** `SECRET_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
 - **Optional:** `TMDB_API_KEY`, `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
+- **Optional SMTP relay:** `SMTP_HOST`, `SMTP_PORT` (default `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_TLS` (default `true`), `SMTP_USE_SSL` (default `false`) — *requires an already-accessible mail relay; leave `SMTP_HOST` blank to run without email*
 - **Branding:** `SIDEBAR_HEADING` (default `Movie Night`), `MOVIE_LIST_HEADING` (default `Shared Movie List`), `SIDEBAR_LOGO_URL`
 - **Database & Debug:** `POSTGRES_DB`, `POSTGRES_USER`, `DEBUG` (default `false`; gates `/api/docs` and weak `SECRET_KEY` check)
 
@@ -492,5 +429,9 @@ The following items have been intentionally removed from the project requirement
 - Following / friends connections
 - Custom group-specific movie titles
 - Admin Dashboard & Analytics (user stats, event counts/participation, growth & engagement metrics, system health indicators)
+- Club Events & Movie Nights (event creation/scheduling, RSVP management, expiration handling, calendar integration)
+- Groups (multi-group CRUD, group member management/permissions, group-scoped movie lists, announcements)
+- Comment & discussion threading
+- Review moderation workflows (approval queue, content flagging, spam detection; basic admin delete remains supported)
 
 ---

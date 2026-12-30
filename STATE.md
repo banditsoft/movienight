@@ -23,7 +23,8 @@
 - [x] Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`, Alembic `004_app_secrets`) when `.env` overrides are blank (lifespan startup hook uses `get_engine()`)
 - [x] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `beta` branch end-to-end
 - [x] Verified in-app and Web Push notifications end-to-end on mobile and desktop (with auto-generated VAPID keys)
-- [ ] Optional: email notification delivery (not yet implemented)
+- [x] Optional SMTP relay support for invite links, 24h password reset links, and admin test email (`SMTP_*` env vars, stdlib `smtplib`, `GET /api/admin/email/status`, `POST /api/admin/email/test`, Settings status card; requires an already-accessible mail relay and safely disables when `SMTP_HOST` is blank)
+- [ ] Optional: email notification delivery for new movies/ratings/reviews (not yet implemented)
 
 #### Finalisation & Extras (Future)
 - [x] JSON database backup & restore (admin-only export/import in Settings with security warning, one-time DR restore on `/setup`, `python -m app.cli.backup` CLI hook, and `README.md` docs; includes `app_secrets`, atomic transaction, Postgres sequence reset)

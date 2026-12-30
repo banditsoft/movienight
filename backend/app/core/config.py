@@ -30,6 +30,18 @@ class Settings(BaseSettings):
     vapid_private_key: str = ""
     vapid_subject: str = ""
 
+    # Optional SMTP relay — enables invite, password reset, and admin test emails.
+    # Leave SMTP_HOST blank to disable email (the app works fully without it).
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_from_name: str = ""
+    smtp_use_tls: bool = True
+    smtp_use_ssl: bool = False
+    smtp_timeout_seconds: int = 10
+
     # CORS & links (CORS_ORIGINS defaults to APP_BASE_URL when blank)
     cors_origins: str = ""
     app_base_url: str = "http://localhost:3001"
@@ -62,6 +74,14 @@ class Settings(BaseSettings):
     @property
     def web_push_configured(self) -> bool:
         return bool((self.vapid_public_key or "").strip() and (self.vapid_private_key or "").strip())
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool((self.smtp_host or "").strip() and (self.smtp_from_email or "").strip())
+
+    @property
+    def effective_smtp_from_name(self) -> str:
+        return (self.smtp_from_name or "").strip() or (self.sidebar_heading or "").strip() or "Movie Night"
 
     @property
     def effective_vapid_subject(self) -> str:

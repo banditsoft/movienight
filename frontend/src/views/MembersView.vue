@@ -462,7 +462,7 @@ async function toggleMemberStatus(member: Member) {
 async function generateResetLink(member: Member) {
   resettingMemberId.value = member.id
   try {
-    const { data } = await api.post<{ token: string; reset_url: string; expires_at: string }>(
+    const { data } = await api.post<{ token: string; reset_url: string; expires_at: string; email_sent?: boolean }>(
       `/members/${member.id}/reset-password`
     )
     resetLinkModal.value = {
@@ -470,7 +470,10 @@ async function generateResetLink(member: Member) {
       url: data.reset_url,
       expiresAt: data.expires_at,
     }
-    await copyLink(data.reset_url, `Reset link created & copied for ${member.display_name}!`)
+    const msg = data.email_sent
+      ? `Reset link created, emailed & copied for ${member.display_name}!`
+      : `Reset link created & copied for ${member.display_name}!`
+    await copyLink(data.reset_url, msg)
   } catch (err) {
     toast.error(extractApiError(err, 'Failed to generate reset link'))
   } finally {
@@ -502,7 +505,10 @@ async function createInvite() {
     invites.value.unshift(data)
     inviteDisplayName.value = ''
     inviteEmail.value = ''
-    await copyLink(data.invite_url, 'Invite created & link copied!')
+    const msg = data.email_sent
+      ? 'Invite created, emailed & link copied!'
+      : 'Invite created & link copied!'
+    await copyLink(data.invite_url, msg)
   } catch (err) {
     toast.error(extractApiError(err, 'Failed to create invite'))
   } finally {

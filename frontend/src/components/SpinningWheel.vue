@@ -21,12 +21,8 @@
           <clipPath id="wheelCircleClip">
             <circle cx="180" cy="180" r="168" />
           </clipPath>
-          <clipPath
-            v-for="(item, idx) in items"
-            :key="`clip-${item.key}`"
-            :id="sliceClipId(idx)"
-          >
-            <path :d="slicePath(idx, items.length)" />
+          <clipPath id="canonicalWedgeClip">
+            <path :d="canonicalSlicePath(items.length)" />
           </clipPath>
         </defs>
 
@@ -72,72 +68,9 @@
             clip-path="url(#wheelCircleClip)"
             @error="markPosterFailed(items[0].key)"
           />
-          <g
-            v-else
-            transform="translate(152, 134) scale(2.3)"
-            fill="none"
-            stroke="#ffffff"
-            stroke-opacity="0.22"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
-            <path d="m6.2 5.3 3.1 3.9" />
-            <path d="m12.4 3.4 3.1 4" />
-            <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-          </g>
-          <circle
-            v-if="hasPoster(items[0])"
-            cx="180"
-            cy="180"
-            r="168"
-            fill="#0f172a"
-            fill-opacity="0.38"
-          />
-          <g :transform="labelPillTransform(0, 1)">
-            <rect
-              :x="-pillWidth(truncateLabel(items[0].label, 22)) / 2"
-              y="-13"
-              :width="pillWidth(truncateLabel(items[0].label, 22))"
-              height="26"
-              rx="13"
-              fill="rgba(15, 23, 42, 0.8)"
-            />
-            <text
-              x="0"
-              y="5"
-              text-anchor="middle"
-              fill="#ffffff"
-              font-size="14"
-              font-weight="700"
-            >
-              {{ truncateLabel(items[0].label, 22) }}
-            </text>
-          </g>
-        </g>
-
-        <!-- Multiple slices -->
-        <g v-else>
-          <g v-for="(item, idx) in items" :key="item.key">
-            <path
-              :d="slicePath(idx, items.length)"
-              :fill="sliceColor(idx)"
-            />
-            <image
-              v-if="hasPoster(item)"
-              :href="item.posterUrl || ''"
-              :x="posterBox(idx, items.length).x"
-              :y="posterBox(idx, items.length).y"
-              :width="posterBox(idx, items.length).size"
-              :height="posterBox(idx, items.length).size"
-              preserveAspectRatio="xMidYMid slice"
-              :clip-path="`url(#${sliceClipId(idx)})`"
-              @error="markPosterFailed(item.key)"
-            />
+          <g v-else>
             <g
-              v-else-if="items.length <= 12"
-              :transform="clapperTransform(idx, items.length)"
+              transform="translate(152, 134) scale(2.3)"
               fill="none"
               stroke="#ffffff"
               stroke-opacity="0.22"
@@ -150,26 +83,89 @@
               <path d="m12.4 3.4 3.1 4" />
               <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
             </g>
+            <g :transform="labelPillTransform(0, 1)">
+              <rect
+                :x="-pillWidth(truncateLabel(items[0].label, 22)) / 2"
+                y="-13"
+                :width="pillWidth(truncateLabel(items[0].label, 22))"
+                height="26"
+                rx="13"
+                fill="rgba(15, 23, 42, 0.8)"
+              />
+              <text
+                x="0"
+                y="5"
+                text-anchor="middle"
+                fill="#ffffff"
+                font-size="14"
+                font-weight="700"
+              >
+                {{ truncateLabel(items[0].label, 22) }}
+              </text>
+            </g>
+          </g>
+        </g>
+
+        <!-- Multiple slices (each wedge oriented outward so poster & title are upright under the top pointer) -->
+        <g v-else>
+          <g
+            v-for="(item, idx) in items"
+            :key="item.key"
+            :transform="wedgeTransform(idx, items.length)"
+          >
+            <!-- Colored base slice -->
             <path
-              v-if="hasPoster(item)"
-              :d="slicePath(idx, items.length)"
-              fill="#0f172a"
-              fill-opacity="0.38"
+              :d="canonicalSlicePath(items.length)"
+              :fill="sliceColor(idx)"
             />
+
+            <!-- Poster oriented upright relative to this wedge -->
+            <image
+              v-if="hasPoster(item)"
+              :href="item.posterUrl || ''"
+              :x="canonicalPosterBox(items.length).x"
+              :y="canonicalPosterBox(items.length).y"
+              :width="canonicalPosterBox(items.length).width"
+              :height="canonicalPosterBox(items.length).height"
+              preserveAspectRatio="xMidYMid slice"
+              clip-path="url(#canonicalWedgeClip)"
+              @error="markPosterFailed(item.key)"
+            />
+
+            <!-- Subtle clapperboard fallback icon when no poster -->
+            <g
+              v-else-if="items.length <= 12"
+              :transform="canonicalClapperTransform(items.length)"
+              fill="none"
+              stroke="#ffffff"
+              stroke-opacity="0.24"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
+              <path d="m6.2 5.3 3.1 3.9" />
+              <path d="m12.4 3.4 3.1 4" />
+              <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+            </g>
+
+            <!-- Crisp wedge divider border -->
             <path
-              :d="slicePath(idx, items.length)"
+              :d="canonicalSlicePath(items.length)"
               fill="none"
               stroke="#0f172a"
               stroke-width="2.5"
             />
-            <g :transform="labelPillTransform(idx, items.length)">
+
+            <!-- Title pill only shown when a movie has no poster -->
+            <g v-if="!hasPoster(item)" :transform="`translate(${CX}, ${canonicalLabelY(items.length)})`">
               <rect
                 :x="-pillWidth(truncateLabel(item.label, maxChars)) / 2"
                 :y="-pillHeight / 2"
                 :width="pillWidth(truncateLabel(item.label, maxChars))"
                 :height="pillHeight"
                 :rx="pillHeight / 2"
-                fill="rgba(15, 23, 42, 0.84)"
+                fill="rgba(15, 23, 42, 0.85)"
               />
               <text
                 x="0"
@@ -251,33 +247,44 @@ function markPosterFailed(key: string | number) {
   failedPosters.value = next
 }
 
-function clapperTransform(index: number, total: number): string {
-  const midAngle = (index + 0.5) * (360 / total)
-  const dist = total <= 4 ? 105 : 108
-  const scale = total <= 4 ? 1.8 : total <= 8 ? 1.35 : 1.0
-  const pt = polarToCartesian(midAngle, dist)
-  const offset = 12 * scale
-  return `translate(${(pt.x - offset).toFixed(2)}, ${(pt.y - offset).toFixed(2)}) scale(${scale})`
+function wedgeTransform(index: number, total: number): string {
+  const angle = (index + 0.5) * (360 / total)
+  return `rotate(${angle.toFixed(2)} ${CX} ${CY})`
 }
 
-function sliceClipId(idx: number): string {
-  return `wheel-slice-${uid}-${idx}`
-}
-
-function posterBox(index: number, total: number): { x: number; y: number; size: number } {
-  const startAngle = index * (360 / total)
-  const endAngle = (index + 1) * (360 / total)
-  const midAngle = (startAngle + endAngle) / 2
-  const arcSpan = endAngle - startAngle
-  // Place poster centered inside the wedge's bounding area so the artwork is well-framed
-  const size = total <= 2 ? 336 : total <= 4 ? 220 : Math.max(130, 175 * Math.sin(((arcSpan / 2) * Math.PI) / 180) * 2.2)
-  const centerDist = total <= 2 ? 0 : total <= 4 ? 80 : 102
-  const center = polarToCartesian(midAngle, centerDist)
-  return {
-    x: center.x - size / 2,
-    y: center.y - size / 2,
-    size,
+function canonicalSlicePath(total: number): string {
+  if (total <= 1) {
+    return `M ${CX} ${CY - R} A ${R} ${R} 0 1 1 ${CX} ${CY + R} A ${R} ${R} 0 1 1 ${CX} ${CY - R} Z`
   }
+  const halfAngle = 180 / total
+  const start = polarToCartesian(-halfAngle, R)
+  const end = polarToCartesian(halfAngle, R)
+  const largeArc = halfAngle * 2 > 180 ? 1 : 0
+  return `M ${CX} ${CY} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`
+}
+
+function canonicalPosterBox(total: number): { x: number; y: number; width: number; height: number } {
+  if (total <= 2) {
+    return { x: CX - R, y: CY - R, width: R * 2, height: R }
+  }
+  const halfRad = (Math.PI / total)
+  const chord = 2 * R * Math.sin(halfRad)
+  const width = Math.max(110, Math.min(R * 2, chord + 10))
+  const height = R
+  return { x: CX - width / 2, y: CY - R, width, height }
+}
+
+function canonicalClapperTransform(total: number): string {
+  const scale = total <= 4 ? 1.9 : total <= 8 ? 1.4 : 1.0
+  const offset = 12 * scale
+  return `translate(${(CX - offset).toFixed(2)}, ${(CY - 96 - offset).toFixed(2)}) scale(${scale})`
+}
+
+function canonicalLabelY(total: number): number {
+  if (total <= 2) return CY - 102
+  if (total <= 4) return CY - 108
+  if (total <= 8) return CY - 118
+  return CY - 126
 }
 
 const sliceAngle = computed(() => (props.items.length > 0 ? 360 / props.items.length : 360))
@@ -361,7 +368,7 @@ function computeTargetRotation(targetIdx: number, baseRot: number, extraTurns = 
 const wheelStyle = computed(() => ({
   transform: `rotate(${rotation.value}deg)`,
   transition: isAnimating.value
-    ? `transform ${activeDuration.value}ms cubic-bezier(0.15, 0.72, 0.08, 1)`
+    ? `transform ${activeDuration.value}ms cubic-bezier(0.2, 0.65, 0.25, 1)`
     : 'none',
 }))
 
@@ -375,7 +382,7 @@ watch(
         : props.durationMs
     activeDuration.value = ms
     isAnimating.value = true
-    const extraTurns = ms >= 3500 ? 8 : 4
+    const extraTurns = ms >= 3500 ? 9 : 4
     rotation.value = computeTargetRotation(props.winnerIndex, rotation.value, extraTurns)
   }
 )

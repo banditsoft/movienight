@@ -16,9 +16,7 @@ services:
       retries: 10
 
   movienight:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/handling2967/movie-night:latest
     container_name: movienight
     restart: unless-stopped
     ports:

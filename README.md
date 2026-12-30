@@ -1,28 +1,41 @@
 # Movie Night
 
-A self-hosted private movie club web application for tracking a shared movie list, independent watched status, 1–10 blind ratings, short reviews (140 chars), and skip logs.
+A private, self-hosted app for you and your friends to run a movie club together. Build a shared watchlist, keep track of what you've seen, leave quick ratings and short reviews without spoiling anyone else's opinion, and easily keep track of what to watch next.
 
-## Tech Stack
+## Core Features
 
-- **Backend:** FastAPI, SQLModel, SQLAlchemy, Alembic, PostgreSQL, `httpx` (TMDB v3), `bcrypt`, JWT (`python-jose`)
-- **Frontend:** Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS, Axios, Lucide Icons
-- **Deployment:** Docker Compose (`postgres:16-alpine`, FastAPI, Nginx)
+- **Private & invite-only:** Keep your club just for friends with simple one-time invite links.
+- **Shared movie list:** Search for movies online to automatically pull in posters and details (or add them yourself), filter by watched or unwatched, and search by title, genre, year, or who added it.
+- **Your own watch history:** Mark movies as watched or unwatched anytime — it only updates your list, not anyone else's.
+- **Spoiler-free ratings:** Rate movies from 1 to 10 without seeing everyone else's scores or the group average until you've rated it yourself.
+- **Quick reviews:** Share a short, punchy thought (up to 140 characters) for each movie, and edit or delete it whenever you like.
+- **Skip tracking:** Not in the mood for one? Mark it as skipped with an optional quick note.
+- **See who's around:** Check who's currently online right in the sidebar.
+- **Personalize your look:** Update your display name and avatar color, switch between light, dark, or system themes, and pick from 8 accent colors.
 
 ## Quick Start (Docker)
 
-1. **Configure environment (optional for local dev):**
+1. **Configure environment:**
    ```bash
    cp .env.example .env
-   # Optionally set TMDB_API_KEY, SECRET_KEY, and POSTGRES_PASSWORD
    ```
+   Edit `.env` before starting the stack:
+   - **`SECRET_KEY`** *(required when `DEBUG=false`, the default)* — generate with `openssl rand -hex 32`. The app refuses to start with a placeholder key unless `DEBUG=true`.
+   - **`POSTGRES_PASSWORD`** — generate with `openssl rand -hex 24`.
+   - **`APP_BASE_URL`** and **`CORS_ORIGINS`** — set to the URL where members access the app (for local testing: `http://localhost:3001`).
+   - **`TMDB_API_KEY`** *(optional)* — enables TMDB movie search and import; leave blank for manual entry only.
+   - **`PORT`** *(optional, default `3001`)* — host port exposed by the `movienight` container.
+   - **`SIDEBAR_HEADING`**, **`MOVIE_LIST_HEADING`**, **`SIDEBAR_LOGO_URL`** *(optional)* — customize branding on container restart (no rebuild needed).
+   - **`DEBUG`** *(optional, default `false`)* — set `true` only for local dev to enable `/api/docs`, `/api/redoc`, and `/api/openapi.json` and bypass the weak `SECRET_KEY` startup check.
 
 2. **Build and start the stack:**
    ```bash
    docker compose up -d --build
    ```
-   - **Frontend:** http://localhost:3001
-   - **Backend API & Docs:** http://localhost:8000/api/docs
-   - **Health check:** http://localhost:8000/api/health
+   Database migrations run automatically on startup.
+   - **App:** http://localhost:3001 (or `http://localhost:<PORT>`)
+   - **Health check:** http://localhost:3001/api/health
+   - **API Docs (only when `DEBUG=true`):** http://localhost:3001/api/docs
 
 3. **Create the initial admin account (first-run setup):**
    Open **http://localhost:3001** in your browser. When no accounts exist yet, the app automatically redirects to the **First-Run Setup** page to create the admin account and signs you straight in. The setup page permanently locks as soon as the first user is created.
@@ -30,21 +43,10 @@ A self-hosted private movie club web application for tracking a shared movie lis
 4. **Invite club members:**
    Open **Members** and generate single-use invite links for friends.
 
-## Core Features (Stages 1–5)
-
-- **Invite-only authentication:** bcrypt password hashing, JWT bearer auth, admin invite creation/validation/revocation
-- **Shared Movie List:** Search TMDB (or add manually if `TMDB_API_KEY` is unset), search & filter (`All` / `Watched` / `Unwatched`), pagination, `Added By` and `Watched By` avatar indicators
-- **Independent watched status:** Toggling `Watched` / `Not Watched` only updates your status — decoupled from ratings
-- **1–10 Blind ratings:** Server-side enforcement hides other members' scores and the average until you submit your own rating
-- **140-character reviews:** One per member per movie, with create/edit/delete
-- **Skip logs:** Record skipped movies with optional short reason
-- **Live presence:** Sidebar **Users Online** count powered by authenticated heartbeats
-- **Member profiles & settings:** Activity stats, avatar color, display name, password change, notification preference toggles
-
 ## Running Tests
 
 ```bash
-docker compose exec backend pytest
+docker compose exec movienight pytest
 ```
 
 Frontend typecheck & build check:
@@ -54,6 +56,13 @@ cd frontend && npm run typecheck && npm run build
 
 ## Notes
 
-- Port `3001` is mapped for the frontend because port `3000` is reserved on the host.
+- Port `3001` is mapped by default (`${PORT:-3001}:8000`) because port `3000` is reserved on the host. When placing behind a reverse proxy (e.g., Nginx Proxy Manager), point it to `http://<server-ip>:<PORT>`.
 - Database data is stored in the Docker named volume `movienight_db_data` (not inside the repo).
-- `REQUIREMENTS.md` remains frozen as the project specification; Stage 6–7 items (notifications delivery, Groups/Events/RSVP, PWA service worker, spinning wheel) are deferred.
+- FastAPI serves both `/api/*` and the compiled Vue SPA from the single `movienight` container, with basic security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and in-memory rate limiting (20 req / 60s per IP on login, register, setup, and invite validation).
+- Stage 6–7 items (notification delivery, Groups/Events/RSVP, PWA service worker, spinning wheel) are deferred; see `REQUIREMENTS.md` for details.
+
+## Tech Stack
+
+- **Backend:** FastAPI, SQLModel, SQLAlchemy, Alembic, PostgreSQL, `httpx` (TMDB v3), `bcrypt`, JWT (`python-jose`)
+- **Frontend:** Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS, Axios, Lucide Icons
+- **Deployment:** Docker Compose (`postgres:16-alpine` + single `movienight` container serving FastAPI and the built Vue 3 SPA)

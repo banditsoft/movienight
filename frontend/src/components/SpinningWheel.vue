@@ -95,17 +95,26 @@
             fill="#0f172a"
             fill-opacity="0.38"
           />
-          <text
-            x="180"
-            y="112"
-            text-anchor="middle"
-            fill="#ffffff"
-            font-size="16"
-            font-weight="700"
-            style="paint-order: stroke; stroke: rgba(15, 23, 42, 0.9); stroke-width: 4px; stroke-linejoin: round"
-          >
-            {{ truncateLabel(items[0].label, 22) }}
-          </text>
+          <g :transform="labelPillTransform(0, 1)">
+            <rect
+              :x="-pillWidth(truncateLabel(items[0].label, 22)) / 2"
+              y="-13"
+              :width="pillWidth(truncateLabel(items[0].label, 22))"
+              height="26"
+              rx="13"
+              fill="rgba(15, 23, 42, 0.8)"
+            />
+            <text
+              x="0"
+              y="5"
+              text-anchor="middle"
+              fill="#ffffff"
+              font-size="14"
+              font-weight="700"
+            >
+              {{ truncateLabel(items[0].label, 22) }}
+            </text>
+          </g>
         </g>
 
         <!-- Multiple slices -->
@@ -154,14 +163,21 @@
               stroke-width="2.5"
             />
             <g :transform="labelTransform(idx, items.length)">
+              <rect
+                :x="CX + 98 - pillWidth(truncateLabel(item.label, maxChars)) / 2"
+                :y="CY - pillHeight / 2"
+                :width="pillWidth(truncateLabel(item.label, maxChars))"
+                :height="pillHeight"
+                rx="6"
+                fill="rgba(15, 23, 42, 0.8)"
+              />
               <text
                 :x="CX + 98"
-                :y="CY + 4"
+                :y="CY + labelYOffset"
                 text-anchor="middle"
                 fill="#ffffff"
                 :font-size="labelFontSize"
                 font-weight="700"
-                style="paint-order: stroke; stroke: rgba(15, 23, 42, 0.92); stroke-width: 3.5px; stroke-linejoin: round"
               >
                 {{ truncateLabel(item.label, maxChars) }}
               </text>
@@ -268,11 +284,24 @@ const sliceAngle = computed(() => (props.items.length > 0 ? 360 / props.items.le
 
 const labelFontSize = computed(() => {
   const n = props.items.length
-  if (n <= 4) return 14
-  if (n <= 8) return 12
-  if (n <= 12) return 10.5
-  return 9
+  if (n <= 4) return 13
+  if (n <= 8) return 11
+  if (n <= 12) return 10
+  return 8.5
 })
+
+const pillHeight = computed(() => (props.items.length <= 4 ? 22 : props.items.length <= 8 ? 18 : 15))
+const labelYOffset = computed(() => (props.items.length <= 4 ? 4.5 : 3.5))
+
+function pillWidth(label: string): number {
+  const charW = labelFontSize.value * 0.62
+  return Math.min(126, Math.max(44, Math.round(label.length * charW + 14)))
+}
+
+function labelPillTransform(index: number, total: number): string {
+  if (total === 1) return `translate(${CX}, 112)`
+  return labelTransform(index, total)
+}
 
 const maxChars = computed(() => {
   const n = props.items.length

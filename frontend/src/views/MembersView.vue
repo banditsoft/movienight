@@ -176,18 +176,24 @@
         </p>
       </div>
 
-      <form class="flex flex-col sm:flex-row gap-2.5 max-w-xl" @submit.prevent="createInvite">
+      <form class="flex flex-col sm:flex-row gap-2.5 max-w-2xl" @submit.prevent="createInvite">
+        <input
+          v-model="inviteDisplayName"
+          required
+          type="text"
+          placeholder="Display name (e.g. Alex)"
+          class="flex-1 rounded-xl bg-navy-900 border border-navy-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        />
         <input
           v-model="inviteEmail"
-          required
           type="email"
-          placeholder="friend@example.com"
+          placeholder="Email (optional)"
           class="flex-1 rounded-xl bg-navy-900 border border-navy-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
         />
         <button
           type="submit"
-          :disabled="creatingInvite"
-          class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+          :disabled="creatingInvite || !inviteDisplayName.trim()"
+          class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50 whitespace-nowrap"
         >
           {{ creatingInvite ? 'Creating...' : 'Generate Invite' }}
         </button>
@@ -197,6 +203,7 @@
         <table class="w-full text-left text-sm">
           <thead class="bg-navy-800/70 text-xs text-slate-300">
             <tr>
+              <th class="px-4 py-2.5">Name</th>
               <th class="px-4 py-2.5">Email</th>
               <th class="px-4 py-2.5">Status</th>
               <th class="px-4 py-2.5">Expires</th>
@@ -209,7 +216,8 @@
               :key="inv.id"
               class="border-t border-navy-700/60 bg-navy-900/50"
             >
-              <td class="px-4 py-3 text-white">{{ inv.email }}</td>
+              <td class="px-4 py-3 text-white font-medium">{{ inv.display_name || '—' }}</td>
+              <td class="px-4 py-3 text-slate-300">{{ inv.email || '—' }}</td>
               <td class="px-4 py-3">
                 <span
                   v-if="inv.is_used"
@@ -369,6 +377,7 @@ const membersStore = useMembersStore()
 const toast = useToastStore()
 
 const invites = ref<Invite[]>([])
+const inviteDisplayName = ref('')
 const inviteEmail = ref('')
 const creatingInvite = ref(false)
 const togglingMemberId = ref<number | null>(null)
@@ -480,11 +489,18 @@ async function loadInvites() {
 }
 
 async function createInvite() {
-  if (!inviteEmail.value.trim()) return
+  if (!inviteDisplayName.value.trim()) return
   creatingInvite.value = true
   try {
-    const { data } = await api.post<Invite>('/invites', { email: inviteEmail.value.trim() })
+    const payload: { display_name: string; email?: string } = {
+      display_name: inviteDisplayName.value.trim(),
+    }
+    if (inviteEmail.value.trim()) {
+      payload.email = inviteEmail.value.trim()
+    }
+    const { data } = await api.post<Invite>('/invites', payload)
     invites.value.unshift(data)
+    inviteDisplayName.value = ''
     inviteEmail.value = ''
     await copyLink(data.invite_url, 'Invite created & link copied!')
   } catch (err) {

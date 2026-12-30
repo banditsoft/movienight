@@ -20,6 +20,7 @@ class User(SQLModel, table=True):
     avatar_color: str = Field(default="#3b82f6", max_length=16)
     is_active: bool = Field(default=True)
     is_admin: bool = Field(default=False)
+    email_verified_at: Optional[datetime] = Field(default=None)
     last_seen_at: Optional[datetime] = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
@@ -41,7 +42,8 @@ class Invite(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     token: str = Field(unique=True, index=True, max_length=128)
-    email: str = Field(index=True, max_length=255)
+    display_name: str = Field(default="", max_length=100)
+    email: Optional[str] = Field(default=None, index=True, max_length=255)
     invited_by_user_id: int = Field(foreign_key="users.id", index=True)
     expires_at: datetime
     used_at: Optional[datetime] = Field(default=None)

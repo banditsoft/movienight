@@ -346,7 +346,25 @@ def update_profile(
     session: Session = Depends(get_session),
 ):
     if payload.display_name is not None:
-        current_user.display_name = payload.display_name.strip()
+        cleaned_name = payload.display_name.strip()
+        if not cleaned_name:
+            raise HTTPException(status_code=422, detail="Display name cannot be empty")
+        current_user.display_name = cleaned_name
+    if payload.email is not None and payload.email != current_user.email:
+        if not payload.current_password or not verify_password(
+            payload.current_password, current_user.password_hash
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Current password is required and must be correct to change your email address",
+            )
+        existing = session.exec(
+            select(User).where(User.email == payload.email, User.id != current_user.id)
+        ).first()
+        if existing:
+            raise HTTPException(status_code=409, detail="That email address is already in use")
+        current_user.email = payload.email
+        current_user.email_verified_at = None
     if payload.avatar_color is not None:
         current_user.avatar_color = payload.avatar_color
     current_user.updated_at = utcnow()

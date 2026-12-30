@@ -22,7 +22,8 @@ export interface AuthResponse {
 export interface Invite {
   id: number
   token: string
-  email: string
+  display_name: string
+  email: string | null
   invite_url: string
   invited_by: UserBrief
   expires_at: string
@@ -34,6 +35,7 @@ export interface Invite {
 
 export interface InviteValidation {
   valid: boolean
+  display_name: string | null
   email: string | null
   expires_at: string | null
   message: string | null

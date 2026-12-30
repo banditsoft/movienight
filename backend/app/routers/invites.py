@@ -23,6 +23,7 @@ def _invite_out(invite: Invite, inviter: User) -> InviteOut:
     return InviteOut(
         id=invite.id,  # type: ignore[arg-type]
         token=invite.token,
+        display_name=invite.display_name,
         email=invite.email,
         invite_url=f"{base}/register?token={invite.token}",
         invited_by=user_to_brief(inviter),
@@ -43,7 +44,12 @@ def validate_invite(token: str, session: Session = Depends(get_session)):
         return InviteValidationOut(valid=False, message="This invitation has already been used.")
     if invite.expires_at < utcnow():
         return InviteValidationOut(valid=False, message="This invitation has expired.")
-    return InviteValidationOut(valid=True, email=invite.email, expires_at=invite.expires_at)
+    return InviteValidationOut(
+        valid=True,
+        display_name=invite.display_name,
+        email=invite.email,
+        expires_at=invite.expires_at,
+    )
 
 
 @router.get("", response_model=List[InviteOut])
@@ -66,20 +72,22 @@ def create_invite(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    email = payload.email.strip().lower()
-    if session.exec(select(User).where(User.email == email)).first():
-        raise HTTPException(status_code=400, detail="A member with this email already exists")
-
     now = utcnow()
-    existing = session.exec(
-        select(Invite).where(Invite.email == email, Invite.used_at.is_(None))  # type: ignore[union-attr]
-    ).first()
-    if existing and existing.expires_at > now:
-        raise HTTPException(status_code=400, detail="An active invite already exists for this email")
+    email = payload.email.strip().lower() if payload.email else None
+    if email:
+        if session.exec(select(User).where(User.email == email)).first():
+            raise HTTPException(status_code=400, detail="A member with this email already exists")
+
+        existing = session.exec(
+            select(Invite).where(Invite.email == email, Invite.used_at.is_(None))  # type: ignore[union-attr]
+        ).first()
+        if existing and existing.expires_at > now:
+            raise HTTPException(status_code=400, detail="An active invite already exists for this email")
 
     settings = get_settings()
     invite = Invite(
         token=secrets.token_urlsafe(32),
+        display_name=payload.display_name.strip(),
         email=email,
         invited_by_user_id=admin.id,  # type: ignore[arg-type]
         expires_at=now + timedelta(days=settings.invite_expire_days),

@@ -99,12 +99,27 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1.5">Email</label>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
           <input
-            :value="auth.user?.email"
-            disabled
+            v-model="profile.email"
+            required
+            autocomplete="email"
             type="email"
-            class="w-full rounded-xl bg-navy-900/50 border border-navy-800 px-3.5 py-2.5 text-sm text-slate-400 cursor-not-allowed"
+            class="w-full rounded-xl bg-navy-900 border border-navy-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+
+        <div v-if="emailChanged">
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">
+            Current Password <span class="text-slate-400 font-normal">(required to change email)</span>
+          </label>
+          <input
+            v-model="profile.current_password"
+            required
+            autocomplete="current-password"
+            type="password"
+            placeholder="Enter your current password"
+            class="w-full rounded-xl bg-navy-900 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
 
@@ -426,7 +441,15 @@ async function onPageSizeChange(event: Event) {
 
 const profile = reactive({
   display_name: auth.user?.display_name || '',
+  email: auth.user?.email || '',
+  current_password: '',
   avatar_color: auth.user?.avatar_color || '#3b82f6',
+})
+
+const emailChanged = computed(() => {
+  const next = profile.email.trim().toLowerCase()
+  const current = (auth.user?.email || '').trim().toLowerCase()
+  return Boolean(next) && next !== current
 })
 
 const prefs = reactive<UserSettings>({
@@ -569,11 +592,23 @@ async function sendTestPush() {
 async function saveProfile() {
   savingProfile.value = true
   try {
-    const { data } = await api.put<User>('/profile', {
+    const payload: {
+      display_name: string
+      avatar_color: string
+      email?: string
+      current_password?: string
+    } = {
       display_name: profile.display_name.trim(),
       avatar_color: profile.avatar_color,
-    })
+    }
+    if (emailChanged.value) {
+      payload.email = profile.email.trim()
+      payload.current_password = profile.current_password
+    }
+    const { data } = await api.put<User>('/profile', payload)
     auth.updateLocalUser(data)
+    profile.email = data.email
+    profile.current_password = ''
     membersStore.fetchMembers().catch(() => {})
     toast.success('Profile updated')
   } catch (err) {

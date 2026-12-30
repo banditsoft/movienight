@@ -167,14 +167,21 @@ def register_with_invite(payload: RegisterRequest, session: Session = Depends(ge
     if invite.expires_at < utcnow():
         raise HTTPException(status_code=400, detail="This invitation has expired")
 
-    email = invite.email.lower()
+    raw_email = payload.email if payload.email else invite.email
+    if not raw_email:
+        raise HTTPException(status_code=422, detail="Email address is required")
+    email = raw_email.strip().lower()
     if session.exec(select(User).where(User.email == email)).first():
         raise HTTPException(status_code=400, detail="An account with this email already exists")
+
+    display_name = payload.display_name.strip()
+    if not display_name:
+        raise HTTPException(status_code=422, detail="Display name cannot be empty")
 
     now = utcnow()
     user = User(
         email=email,
-        display_name=payload.display_name.strip(),
+        display_name=display_name,
         password_hash=hash_password(payload.password),
         avatar_color=pick_avatar_color(payload.display_name),
         is_active=True,

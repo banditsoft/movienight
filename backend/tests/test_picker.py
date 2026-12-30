@@ -9,7 +9,7 @@ from tests.conftest import login_headers
 
 
 def _create_online_member(client: TestClient, session: Session, admin_headers: dict, email: str, name: str) -> tuple[dict, dict]:
-    inv = client.post("/api/invites", json={"email": email}, headers=admin_headers)
+    inv = client.post("/api/invites", json={"display_name": name, "email": email}, headers=admin_headers)
     assert inv.status_code == 201
     token = inv.json()["token"]
     reg = client.post(

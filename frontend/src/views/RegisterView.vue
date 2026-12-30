@@ -36,7 +36,7 @@
       <!-- Complete registration -->
       <form v-else class="space-y-4" @submit.prevent="submit">
         <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 text-xs text-emerald-200">
-          Invitation verified for <strong class="text-white">{{ inviteEmail }}</strong>
+          Invitation verified<template v-if="inviteLabel"> for <strong class="text-white">{{ inviteLabel }}</strong></template>. You can adjust your details below before creating your account.
         </div>
 
         <div>
@@ -46,6 +46,18 @@
             required
             type="text"
             placeholder="Alex"
+            class="w-full rounded-xl bg-navy-850 border border-navy-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Email Address</label>
+          <input
+            v-model="email"
+            required
+            autocomplete="email"
+            type="email"
+            placeholder="you@example.com"
             class="w-full rounded-xl bg-navy-850 border border-navy-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
@@ -100,13 +112,14 @@ const auth = useAuthStore()
 const toast = useToastStore()
 
 const token = ref('')
-const inviteEmail = ref('')
+const inviteLabel = ref('')
 const validated = ref(false)
 const checking = ref(false)
 const submitting = ref(false)
 const error = ref<string | null>(null)
 
 const displayName = ref('')
+const email = ref('')
 const password = ref('')
 
 async function checkToken() {
@@ -119,7 +132,9 @@ async function checkToken() {
       error.value = data.message || 'Invalid invitation token'
       return
     }
-    inviteEmail.value = data.email || ''
+    inviteLabel.value = data.display_name || data.email || ''
+    displayName.value = data.display_name || ''
+    email.value = data.email || ''
     validated.value = true
   } catch (err) {
     error.value = extractApiError(err, 'Could not verify invitation')
@@ -135,6 +150,7 @@ async function submit() {
     await auth.registerWithInvite({
       token: token.value.trim(),
       display_name: displayName.value.trim(),
+      email: email.value.trim(),
       password: password.value,
     })
     toast.success('Welcome to Movie Night!')

@@ -37,7 +37,18 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     token: str = Field(min_length=1)
     display_name: str = Field(min_length=1, max_length=100)
+    email: Optional[str] = Field(default=None, max_length=255)
     password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        return _validate_email(cleaned)
 
 
 class SetupRequest(BaseModel):
@@ -74,18 +85,33 @@ class UserOut(BaseModel):
 # --- Invites ---
 
 class InviteCreate(BaseModel):
-    email: str = Field(min_length=3, max_length=255)
+    display_name: str = Field(min_length=1, max_length=100)
+    email: Optional[str] = Field(default=None, max_length=255)
+
+    @field_validator("display_name")
+    @classmethod
+    def check_display_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Display name cannot be empty")
+        return cleaned
 
     @field_validator("email")
     @classmethod
-    def check_email(cls, v: str) -> str:
-        return _validate_email(v)
+    def check_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        return _validate_email(cleaned)
 
 
 class InviteOut(BaseModel):
     id: int
     token: str
-    email: str
+    display_name: str
+    email: Optional[str] = None
     invite_url: str
     invited_by: UserBrief
     expires_at: datetime
@@ -97,6 +123,7 @@ class InviteOut(BaseModel):
 
 class InviteValidationOut(BaseModel):
     valid: bool
+    display_name: Optional[str] = None
     email: Optional[str] = None
     expires_at: Optional[datetime] = None
     message: Optional[str] = None
@@ -347,7 +374,19 @@ class MemberProfileResponse(BaseModel):
 
 class ProfileUpdateRequest(BaseModel):
     display_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    email: Optional[str] = Field(default=None, max_length=255)
+    current_password: Optional[str] = Field(default=None, min_length=1)
     avatar_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Email address cannot be empty")
+        return _validate_email(cleaned)
 
 
 class PasswordChangeRequest(BaseModel):

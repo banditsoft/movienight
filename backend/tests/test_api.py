@@ -6,17 +6,18 @@ from tests.conftest import login_headers
 
 
 def _create_member(client: TestClient, admin_headers: dict, email: str, display_name: str, password: str = "memberpass123") -> dict:
-    inv = client.post("/api/invites", json={"email": email}, headers=admin_headers)
+    inv = client.post("/api/invites", json={"display_name": display_name, "email": email}, headers=admin_headers)
     assert inv.status_code == 201, inv.text
     token = inv.json()["token"]
 
     check = client.get(f"/api/invites/validate/{token}")
     assert check.status_code == 200
     assert check.json()["valid"] is True
+    assert check.json()["display_name"] == display_name
 
     reg = client.post(
         "/api/auth/register",
-        json={"token": token, "display_name": display_name, "password": password},
+        json={"token": token, "display_name": display_name, "email": email, "password": password},
     )
     assert reg.status_code == 201, reg.text
     data = reg.json()
@@ -86,11 +87,60 @@ def test_login_and_invite_only_registration(client: TestClient, admin_user: User
     assert reused.json()["valid"] is False
 
     # Homelab .local emails are also accepted for invites
-    local_inv = client.post("/api/invites", json={"email": "matt@home.local"}, headers=admin_headers)
+    local_inv = client.post("/api/invites", json={"display_name": "Matt", "email": "matt@home.local"}, headers=admin_headers)
     assert local_inv.status_code == 201, local_inv.text
 
+    # Invite without email works and lets user supply both display_name and email at registration
+    name_only_inv = client.post("/api/invites", json={"display_name": "Chris"}, headers=admin_headers)
+    assert name_only_inv.status_code == 201, name_only_inv.text
+    assert name_only_inv.json()["email"] is None
+    assert name_only_inv.json()["display_name"] == "Chris"
+
+    # Missing email at registration for an email-less invite fails validation
+    no_email_reg = client.post(
+        "/api/auth/register",
+        json={"token": name_only_inv.json()["token"], "display_name": "Chris B", "password": "memberpass123"},
+    )
+    assert no_email_reg.status_code == 422
+
+    chris_reg = client.post(
+        "/api/auth/register",
+        json={
+            "token": name_only_inv.json()["token"],
+            "display_name": "Chris B",
+            "email": "chris@example.com",
+            "password": "memberpass123",
+        },
+    )
+    assert chris_reg.status_code == 201, chris_reg.text
+    assert chris_reg.json()["user"]["display_name"] == "Chris B"
+    assert chris_reg.json()["user"]["email"] == "chris@example.com"
+
+    # User can override prefilled invite email during registration
+    override_inv = client.post(
+        "/api/invites",
+        json={"display_name": "Dana", "email": "dana.old@example.com"},
+        headers=admin_headers,
+    )
+    assert override_inv.status_code == 201, override_inv.text
+    dana_reg = client.post(
+        "/api/auth/register",
+        json={
+            "token": override_inv.json()["token"],
+            "display_name": "Dana K",
+            "email": "dana.new@example.com",
+            "password": "memberpass123",
+        },
+    )
+    assert dana_reg.status_code == 201, dana_reg.text
+    assert dana_reg.json()["user"]["email"] == "dana.new@example.com"
+
+    # Duplicate display names are allowed when creating invites
+    dup_name_inv = client.post("/api/invites", json={"display_name": "Chris"}, headers=admin_headers)
+    assert dup_name_inv.status_code == 201, dup_name_inv.text
+
     # Non-admin cannot create invites
-    forbidden = client.post("/api/invites", json={"email": "x@example.com"}, headers=member["headers"])
+    forbidden = client.post("/api/invites", json={"display_name": "X", "email": "x@example.com"}, headers=member["headers"])
     assert forbidden.status_code == 403
 
 
@@ -228,7 +278,36 @@ def test_profile_and_settings_update(client: TestClient, admin_user: User):
         headers=alex,
     )
     assert pw.status_code == 200
-    login_headers(client, "admin@movienight.local", "newpassword123")
+    alex = login_headers(client, "admin@movienight.local", "newpassword123")
+
+    # Changing email requires current_password
+    no_pw = client.put("/api/profile", json={"email": "alex.new@movienight.local"}, headers=alex)
+    assert no_pw.status_code == 400
+    bad_pw = client.put(
+        "/api/profile",
+        json={"email": "alex.new@movienight.local", "current_password": "wrongpassword"},
+        headers=alex,
+    )
+    assert bad_pw.status_code == 400
+
+    # Changing email to another member's email returns 409
+    _create_member(client, alex, "taken@example.com", "Taken")
+    dup_email = client.put(
+        "/api/profile",
+        json={"email": "taken@example.com", "current_password": "newpassword123"},
+        headers=alex,
+    )
+    assert dup_email.status_code == 409
+
+    # Valid password updates email successfully
+    ok_email = client.put(
+        "/api/profile",
+        json={"email": "Alex.New@movienight.local", "current_password": "newpassword123"},
+        headers=alex,
+    )
+    assert ok_email.status_code == 200, ok_email.text
+    assert ok_email.json()["email"] == "alex.new@movienight.local"
+    login_headers(client, "alex.new@movienight.local", "newpassword123")
 
 
 def test_admin_enable_disable_and_password_reset(client: TestClient, admin_user: User):
@@ -311,7 +390,7 @@ def test_notifications_and_push_status(client: TestClient, admin_user: User):
     alex = login_headers(client, "admin@movienight.local", "adminpass123")
 
     # Invite & register a second member (Sam)
-    inv = client.post("/api/invites", json={"email": "sam@example.com"}, headers=alex)
+    inv = client.post("/api/invites", json={"display_name": "Sam", "email": "sam@example.com"}, headers=alex)
     assert inv.status_code == 201
     reg = client.post(
         "/api/auth/register",
@@ -351,7 +430,7 @@ def test_notifications_and_push_status(client: TestClient, admin_user: User):
 
     # Alex rates the movie, then invite a 3rd member (Pat) who rates it -> Alex gets a blind-safe new_rating notification
     assert client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 8}, headers=alex).status_code == 200
-    inv2 = client.post("/api/invites", json={"email": "pat@example.com"}, headers=alex)
+    inv2 = client.post("/api/invites", json={"display_name": "Pat", "email": "pat@example.com"}, headers=alex)
     client.post(
         "/api/auth/register",
         json={"token": inv2.json()["token"], "display_name": "Pat", "password": "memberpass123"},
@@ -433,7 +512,7 @@ def test_edit_movie_admin_only(client: TestClient, admin_user: User):
     alex = login_headers(client, "admin@movienight.local", "adminpass123")
 
     # Invite and register a regular member
-    invite = client.post("/api/invites", json={"email": "member@movienight.local"}, headers=alex).json()
+    invite = client.post("/api/invites", json={"display_name": "Sam", "email": "member@movienight.local"}, headers=alex).json()
     reg = client.post(
         "/api/auth/register",
         json={"token": invite["token"], "display_name": "Sam", "password": "memberpassword"},

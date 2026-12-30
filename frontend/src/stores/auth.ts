@@ -99,6 +99,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function registerWithInvite(payload: {
     token: string
     display_name: string
+    email: string
     password: string
   }): Promise<void> {
     const { data } = await api.post<AuthResponse>('/auth/register', payload)

@@ -155,8 +155,8 @@
             />
             <g :transform="labelTransform(idx, items.length)">
               <text
-                x="105"
-                y="4"
+                :x="CX + 98"
+                :y="CY + 4"
                 text-anchor="middle"
                 fill="#ffffff"
                 :font-size="labelFontSize"
@@ -197,7 +197,7 @@ const props = withDefaults(
     initialRemainingMs?: number | null
   }>(),
   {
-    durationMs: 4500,
+    durationMs: 6000,
     initialRemainingMs: null,
   }
 )
@@ -329,7 +329,7 @@ function computeTargetRotation(targetIdx: number, baseRot: number, extraTurns = 
 const wheelStyle = computed(() => ({
   transform: `rotate(${rotation.value}deg)`,
   transition: isAnimating.value
-    ? `transform ${activeDuration.value}ms cubic-bezier(0.12, 0.85, 0.16, 1)`
+    ? `transform ${activeDuration.value}ms cubic-bezier(0.15, 0.72, 0.08, 1)`
     : 'none',
 }))
 
@@ -343,7 +343,7 @@ watch(
         : props.durationMs
     activeDuration.value = ms
     isAnimating.value = true
-    const extraTurns = ms >= 2500 ? 6 : 3
+    const extraTurns = ms >= 3500 ? 8 : 4
     rotation.value = computeTargetRotation(props.winnerIndex, rotation.value, extraTurns)
   }
 )

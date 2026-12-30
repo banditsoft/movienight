@@ -449,7 +449,7 @@
               :items="soloWheelItems"
               :winner-index="soloWinnerIndex"
               :spin-trigger="soloSpinTrigger"
-              :duration-ms="3800"
+              :duration-ms="5500"
             />
             <div class="flex flex-wrap gap-2.5">
               <button
@@ -818,7 +818,7 @@ function spinSoloWheel() {
   if (soloSpinTimer) window.clearTimeout(soloSpinTimer)
   soloSpinTimer = window.setTimeout(() => {
     soloSpinning.value = false
-  }, 3900)
+  }, 5600)
 }
 
 function quickSoloPick() {

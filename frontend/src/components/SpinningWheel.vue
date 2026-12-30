@@ -18,6 +18,16 @@
           <filter id="wheelShadow" x="-10%" y="-10%" width="120%" height="120%">
             <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#000" flood-opacity="0.35" />
           </filter>
+          <clipPath id="wheelCircleClip">
+            <circle cx="180" cy="180" r="168" />
+          </clipPath>
+          <clipPath
+            v-for="(item, idx) in items"
+            :key="`clip-${item.key}`"
+            :id="sliceClipId(idx)"
+          >
+            <path :d="slicePath(idx, items.length)" />
+          </clipPath>
         </defs>
 
         <!-- Outer ring -->
@@ -51,6 +61,24 @@
         <!-- Single item -->
         <g v-else-if="items.length === 1">
           <circle cx="180" cy="180" r="168" :fill="sliceColor(0)" />
+          <image
+            v-if="items[0].posterUrl"
+            :href="items[0].posterUrl"
+            x="12"
+            y="12"
+            width="336"
+            height="336"
+            preserveAspectRatio="xMidYMid slice"
+            clip-path="url(#wheelCircleClip)"
+          />
+          <circle
+            v-if="items[0].posterUrl"
+            cx="180"
+            cy="180"
+            r="168"
+            fill="#0f172a"
+            fill-opacity="0.38"
+          />
           <text
             x="180"
             y="112"
@@ -58,6 +86,7 @@
             fill="#ffffff"
             font-size="16"
             font-weight="700"
+            style="paint-order: stroke; stroke: rgba(15, 23, 42, 0.9); stroke-width: 4px; stroke-linejoin: round"
           >
             {{ truncateLabel(items[0].label, 22) }}
           </text>
@@ -69,8 +98,28 @@
             <path
               :d="slicePath(idx, items.length)"
               :fill="sliceColor(idx)"
+            />
+            <image
+              v-if="item.posterUrl"
+              :href="item.posterUrl"
+              :x="posterBox(idx, items.length).x"
+              :y="posterBox(idx, items.length).y"
+              :width="posterBox(idx, items.length).size"
+              :height="posterBox(idx, items.length).size"
+              preserveAspectRatio="xMidYMid slice"
+              :clip-path="`url(#${sliceClipId(idx)})`"
+            />
+            <path
+              v-if="item.posterUrl"
+              :d="slicePath(idx, items.length)"
+              fill="#0f172a"
+              fill-opacity="0.38"
+            />
+            <path
+              :d="slicePath(idx, items.length)"
+              fill="none"
               stroke="#0f172a"
-              stroke-width="2"
+              stroke-width="2.5"
             />
             <g :transform="labelTransform(idx, items.length)">
               <text
@@ -80,7 +129,7 @@
                 fill="#ffffff"
                 :font-size="labelFontSize"
                 font-weight="700"
-                style="text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75)"
+                style="paint-order: stroke; stroke: rgba(15, 23, 42, 0.92); stroke-width: 3.5px; stroke-linejoin: round"
               >
                 {{ truncateLabel(item.label, maxChars) }}
               </text>
@@ -104,6 +153,7 @@ export interface WheelSliceItem {
   label: string
   sublabel?: string
   color?: string
+  posterUrl?: string | null
 }
 
 const props = withDefaults(
@@ -137,9 +187,30 @@ const CX = 180
 const CY = 180
 const R = 168
 
+const uid = Math.random().toString(36).slice(2, 8)
 const rotation = ref(0)
 const isAnimating = ref(false)
 const activeDuration = ref(props.durationMs)
+
+function sliceClipId(idx: number): string {
+  return `wheel-slice-${uid}-${idx}`
+}
+
+function posterBox(index: number, total: number): { x: number; y: number; size: number } {
+  const startAngle = index * (360 / total)
+  const endAngle = (index + 1) * (360 / total)
+  const midAngle = (startAngle + endAngle) / 2
+  const arcSpan = endAngle - startAngle
+  // Place poster centered inside the wedge's bounding area so the artwork is well-framed
+  const size = total <= 2 ? 336 : total <= 4 ? 220 : Math.max(130, 175 * Math.sin(((arcSpan / 2) * Math.PI) / 180) * 2.2)
+  const centerDist = total <= 2 ? 0 : total <= 4 ? 80 : 102
+  const center = polarToCartesian(midAngle, centerDist)
+  return {
+    x: center.x - size / 2,
+    y: center.y - size / 2,
+    size,
+  }
+}
 
 const sliceAngle = computed(() => (props.items.length > 0 ? 360 / props.items.length : 360))
 

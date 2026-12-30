@@ -620,6 +620,7 @@ const groupWheelItems = computed<WheelSliceItem[]>(() => {
     label: nom.movie.title,
     sublabel: nom.user.display_name,
     color: slicePalette[idx % slicePalette.length],
+    posterUrl: nom.movie.poster_url,
   }))
 })
 
@@ -655,6 +656,7 @@ const soloWheelItems = computed<WheelSliceItem[]>(() =>
     key: m.id,
     label: m.title,
     color: slicePalette[idx % slicePalette.length],
+    posterUrl: m.poster_url,
   }))
 )
 

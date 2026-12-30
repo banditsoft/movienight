@@ -21,11 +21,13 @@
 - [x] In-app notifications (`notifications` table, Alembic `003_notifications`, `/notifications` view, sidebar/mobile unread badges, triggers wired to `user_settings` toggles; blind-rating safe)
 - [x] Optional PWA Web Push support (`push_subscriptions` table, VAPID env overrides, `pywebpush`, `/sw.js` service worker, Settings enable/disable/test controls)
 - [x] Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`, Alembic `004_app_secrets`) when `.env` overrides are blank
-- [ ] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `beta` branch end-to-end
+- [x] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `beta` branch end-to-end
+- [x] Verified in-app and Web Push notifications end-to-end on mobile and desktop (with auto-generated VAPID keys)
 - [ ] Optional: email notification delivery (not yet implemented)
 
 #### Finalisation & Extras (Future)
-- [ ] PWA icons (`frontend/public/manifest.json`) and service worker / offline support
+- [x] PWA icons (`frontend/public/manifest.json`, `frontend/public/icons/*`, `apple-touch-icon.png`)
+- [ ] Service worker offline caching / full offline support
 - [ ] Automated frontend tests and CI check job (typecheck, build, `pytest`) before publishing Docker images
 - [ ] Production backup & restore documentation (`pg_dump` / `pg_restore` for `movienight_db_data`)
 - [ ] Optional movie picker / spinning wheel and rating stats

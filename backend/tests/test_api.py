@@ -486,3 +486,37 @@ def test_edit_movie_admin_only(client: TestClient, admin_user: User):
     assert body["overview"] is None
     assert body["poster_url"] is None
     assert body["genres"] == ["Sci-Fi", "Thriller"]
+
+
+def test_admin_edit_member(client: TestClient, admin_user: User):
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    sam_data = _create_member(client, alex, "sam@example.com", "Sam")
+    sam_id = sam_data["user"]["id"]
+    sam = sam_data["headers"]
+
+    # Non-admin cannot edit member details
+    denied = client.put(
+        f"/api/members/{sam_id}",
+        json={"display_name": "Nope"},
+        headers=sam,
+    )
+    assert denied.status_code == 403
+
+    # Duplicate email rejected with 409
+    dup = client.put(
+        f"/api/members/{sam_id}",
+        json={"email": "admin@movienight.local"},
+        headers=alex,
+    )
+    assert dup.status_code == 409
+
+    # Admin updates display name and email
+    updated = client.put(
+        f"/api/members/{sam_id}",
+        json={"display_name": "Samantha", "email": "samantha@example.com"},
+        headers=alex,
+    )
+    assert updated.status_code == 200
+    body = updated.json()
+    assert body["display_name"] == "Samantha"
+    assert body["email"] == "samantha@example.com"

@@ -125,6 +125,13 @@
               </td>
               <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
                 <button
+                  type="button"
+                  class="text-xs text-slate-200 hover:text-white hover:underline font-medium"
+                  @click="openEditMember(member)"
+                >
+                  Edit
+                </button>
+                <button
                   v-if="member.id !== auth.user?.id"
                   type="button"
                   :disabled="togglingRoleMemberId === member.id"
@@ -248,6 +255,65 @@
       <p v-else class="text-sm text-slate-400">No invites created yet.</p>
     </section>
 
+    <!-- Edit Member Modal -->
+    <div
+      v-if="editingMember"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      @click.self="closeEditMember"
+    >
+      <form
+        class="w-full max-w-md rounded-2xl bg-navy-900 border border-navy-700/80 p-6 shadow-2xl space-y-4"
+        @submit.prevent="saveEditMember"
+      >
+        <div>
+          <h3 class="text-lg font-bold text-white">Edit Member</h3>
+          <p class="text-xs text-slate-400 mt-1">
+            Update display name or email address for <strong class="text-slate-200">{{ editingMember.display_name }}</strong>.
+          </p>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Display Name *</label>
+            <input
+              v-model="editForm.display_name"
+              required
+              maxlength="100"
+              type="text"
+              class="w-full rounded-xl bg-navy-850 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Email Address *</label>
+            <input
+              v-model="editForm.email"
+              required
+              maxlength="255"
+              type="email"
+              class="w-full rounded-xl bg-navy-850 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:text-white hover:bg-navy-800"
+            @click="closeEditMember"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            :disabled="savingEditMember || !editForm.display_name.trim() || !editForm.email.trim()"
+            class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+          >
+            {{ savingEditMember ? 'Saving...' : 'Save Changes' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
     <!-- Reset Link Modal -->
     <div
       v-if="resetLinkModal"
@@ -289,13 +355,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useMembersStore } from '@/stores/members'
 import { useToastStore } from '@/stores/toast'
-import type { Invite, Member } from '@/types'
+import type { Invite, Member, User } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 
 const auth = useAuthStore()
@@ -309,6 +375,41 @@ const togglingMemberId = ref<number | null>(null)
 const togglingRoleMemberId = ref<number | null>(null)
 const resettingMemberId = ref<number | null>(null)
 const resetLinkModal = ref<{ memberName: string; url: string; expiresAt: string } | null>(null)
+const editingMember = ref<Member | null>(null)
+const editForm = reactive({ display_name: '', email: '' })
+const savingEditMember = ref(false)
+
+function openEditMember(member: Member) {
+  editingMember.value = member
+  editForm.display_name = member.display_name
+  editForm.email = member.email || ''
+}
+
+function closeEditMember() {
+  editingMember.value = null
+}
+
+async function saveEditMember() {
+  if (!editingMember.value) return
+  savingEditMember.value = true
+  try {
+    const { data } = await api.put<User>(`/members/${editingMember.value.id}`, {
+      display_name: editForm.display_name.trim(),
+      email: editForm.email.trim(),
+    })
+    editingMember.value.display_name = data.display_name
+    editingMember.value.email = data.email
+    if (auth.user && data.id === auth.user.id) {
+      auth.updateLocalUser(data)
+    }
+    toast.success(`Updated "${data.display_name}"`)
+    closeEditMember()
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to update member'))
+  } finally {
+    savingEditMember.value = false
+  }
+}
 
 async function toggleMemberRole(member: Member) {
   const nextAdmin = !member.is_admin

@@ -363,6 +363,18 @@ class MemberRoleUpdateRequest(BaseModel):
     is_admin: bool
 
 
+class MemberAdminUpdateRequest(BaseModel):
+    display_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    email: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        return _validate_email(v)
+
+
 class PasswordResetLinkOut(BaseModel):
     token: str
     reset_url: str

@@ -17,6 +17,7 @@ from app.schemas import (
     ActivityReviewItem,
     ActivitySkipItem,
     ActivityWatchedItem,
+    MemberAdminUpdateRequest,
     MemberOut,
     MemberProfileResponse,
     MemberRoleUpdateRequest,
@@ -192,6 +193,48 @@ def get_member_profile(
             for sk in skip_rows
             if sk.movie_id in movie_map
         ],
+    )
+
+
+@router.put("/members/{user_id}", response_model=UserOut)
+def admin_update_member(
+    user_id: int,
+    payload: MemberAdminUpdateRequest,
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    target = session.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Member not found")
+
+    if payload.display_name is not None:
+        cleaned_name = payload.display_name.strip()
+        if not cleaned_name:
+            raise HTTPException(status_code=422, detail="Display name cannot be empty")
+        target.display_name = cleaned_name
+
+    if payload.email is not None and payload.email != target.email:
+        existing = session.exec(
+            select(User).where(User.email == payload.email, User.id != user_id)
+        ).first()
+        if existing:
+            raise HTTPException(status_code=409, detail="That email address is already in use")
+        target.email = payload.email
+
+    target.updated_at = utcnow()
+    session.add(target)
+    session.commit()
+    session.refresh(target)
+    return UserOut(
+        id=target.id,  # type: ignore[arg-type]
+        email=target.email,
+        display_name=target.display_name,
+        avatar_color=target.avatar_color,
+        is_active=target.is_active,
+        is_admin=target.is_admin,
+        is_online=is_user_online(target.last_seen_at),
+        last_seen_at=target.last_seen_at,
+        created_at=target.created_at,
     )
 
 

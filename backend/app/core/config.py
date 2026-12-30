@@ -25,8 +25,8 @@ class Settings(BaseSettings):
     # External APIs
     tmdb_api_key: str = ""
 
-    # CORS & links
-    cors_origins: str = "http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173"
+    # CORS & links (CORS_ORIGINS defaults to APP_BASE_URL when blank)
+    cors_origins: str = ""
     app_base_url: str = "http://localhost:3001"
 
     # UI Branding / Headings (runtime configurable)
@@ -42,7 +42,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+        if origins:
+            return origins
+        base = self.app_base_url.strip().rstrip("/")
+        return [base] if base else []
 
     @property
     def tmdb_configured(self) -> bool:

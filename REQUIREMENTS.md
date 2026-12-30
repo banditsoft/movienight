@@ -1,8 +1,8 @@
 # Movie Night
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.4
-**Last updated:** 29 December 2026
+**Document version:** 2.5
+**Last updated:** 30 December 2026
 
 ---
 
@@ -308,7 +308,8 @@ Backend RESTful API specifications:
 - `DELETE /api/invites/{id}` (admin only)
 
 ### Movie & Activity Endpoints (Implemented)
-- `GET /api/movies` (paginated, search, `status=all|watched|unwatched`, counts, `added_by`, `watched_by`)
+- `GET /api/health`, `GET /api/config` (public branding: `sidebar_heading`, `movie_list_heading`, `sidebar_logo_url`)
+- `GET /api/movies` (paginated, search by title/original title/genre/release year/`added_by` member name, `status=all|watched|unwatched`, counts, `added_by`, `watched_by`)
 - `POST /api/movies` (manual entry), `GET / PUT / DELETE /api/movies/{id}` (only the member who added the movie or an admin can delete it)
 - `GET /api/movies/tmdb/search`, `POST /api/movies/tmdb/import`
 - `POST /api/movies/{id}/watch` (independent per-user watched toggle)
@@ -317,6 +318,8 @@ Backend RESTful API specifications:
 - `GET / POST / DELETE /api/movies/{id}/skips`
 - `GET /api/members`, `GET /api/members/{id}` (blind-locks unrated movie scores)
 - `PUT /api/profile`, `PUT /api/profile/password`, `GET / PUT /api/profile/settings`
+
+> Interactive OpenAPI docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) are enabled only when `DEBUG=true`.
 
 ### Deferred Endpoints (Future Stages)
 - Password reset flow (`/auth/forgot-password`, `/auth/reset-password`)
@@ -363,10 +366,12 @@ Vue 3 frontend with PWA capabilities:
 - Desktop full features
 - Accessibility compliance (WCAG)
 
-### State Management
-- Pinia stores for each entity type
+### State Management & Theming
+- Pinia stores for auth, config, movies, members, user, theme, and toasts
 - API service layer
-- Local storage sync for offline support
+- Client-side appearance settings in **Settings**: Dark / Light / System mode + 8 accent color themes (persisted in `localStorage`)
+- Runtime-configurable branding (`SIDEBAR_HEADING`, `MOVIE_LIST_HEADING`, `SIDEBAR_LOGO_URL`) loaded from `GET /api/config`
+- Local storage sync for offline support (future PWA enhancement)
 
 ---
 
@@ -393,10 +398,12 @@ Comprehensive error handling and validation:
 Application security measures:
 
 ### Data Protection
-- Password hashing with bcrypt/argon2
-- SQL injection prevention (parameterized queries)
-- XSS protection headers
-- CSRF token validation
+- Password hashing with bcrypt/argon2 (implemented with `bcrypt`)
+- Startup guard refusing weak or placeholder `SECRET_KEY` values when `DEBUG=false`
+- SQL injection prevention (parameterized queries via SQLModel/SQLAlchemy)
+- Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`)
+- In-memory rate limiting (20 requests / 60s window per IP) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, and `/api/invites/validate/*`
+- CSRF token validation (JWT bearer token in `Authorization` header rather than ambient cookies)
 
 ### Access Control
 - JWT token authentication
@@ -429,16 +436,17 @@ Performance optimization guidelines:
 Docker Compose deployment configuration:
 
 ### Services
-- PostgreSQL 16 database (named Docker volume `movienight_db_data`)
-- FastAPI backend (port `8000`, API docs at `/api/docs`)
-- Vue 3 frontend served by Nginx reverse proxy (host port **`3001`** → container port `80`; port `3000` is reserved on host)
+- PostgreSQL 16 database (`movienight_db`, named Docker volume `movienight_db_data`)
+- Consolidated `movienight` container built from the root multi-stage `Dockerfile` (`node:20-alpine` frontend build → `python:3.12-slim` FastAPI/uvicorn serving both `/api/*` and the compiled Vue 3 SPA on container port `8000`, mapped to host `${PORT:-3001}:8000`; port `3000` is reserved on host)
+- Automatic Alembic migrations (`alembic upgrade head`) run in `backend/start.sh` on container startup
 - Redis cache (optional, not currently included)
 
 ### Environment Variables
-- Database credentials
-- Secret keys for JWT signing
-- API service URLs
-- Email service configuration
+See `.env.example` for full documentation:
+- **Required for production:** `POSTGRES_PASSWORD`, `SECRET_KEY`, `APP_BASE_URL`, `CORS_ORIGINS`
+- **Optional:** `TMDB_API_KEY`, `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
+- **Branding:** `SIDEBAR_HEADING`, `MOVIE_LIST_HEADING`, `SIDEBAR_LOGO_URL`
+- **Database & Debug:** `POSTGRES_DB`, `POSTGRES_USER`, `DEBUG` (default `false`; gates `/api/docs` and weak `SECRET_KEY` check)
 
 ---
 

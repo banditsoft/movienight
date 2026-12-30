@@ -5,7 +5,7 @@
         <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 shadow-lg shadow-brand-500/25 mb-3">
           <Clapperboard class="h-8 w-8 text-white" />
         </span>
-        <h1 class="text-2xl font-bold text-white">Join Film Club</h1>
+        <h1 class="text-2xl font-bold text-white">Join Movie Night</h1>
         <p class="text-sm text-slate-400 mt-1">Invite-only member registration</p>
       </div>
 
@@ -137,7 +137,7 @@ async function submit() {
       display_name: displayName.value.trim(),
       password: password.value,
     })
-    toast.success('Welcome to Film Club!')
+    toast.success('Welcome to Movie Night!')
     router.replace('/movies')
   } catch (err) {
     error.value = extractApiError(err, 'Registration failed')

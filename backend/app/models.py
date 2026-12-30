@@ -1,4 +1,4 @@
-"""SQLModel database models for Film Club App."""
+"""SQLModel database models for Movie Night."""
 from datetime import datetime, timezone
 from typing import Optional
 

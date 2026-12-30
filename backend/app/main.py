@@ -1,19 +1,78 @@
-"""Film Club App - FastAPI entry point."""
-from fastapi import FastAPI
+"""Movie Night - FastAPI entry point."""
+import re
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+from threading import Lock
+
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
 from app.routers import auth, invites, movies, ratings, reviews, skips, users
 
 settings = get_settings()
 
+_INSECURE_SECRET_KEYS = {
+    "",
+    "dev-only-insecure-secret-key-change-in-production",
+    "change_this_to_a_long_random_secret_key",
+}
+if not settings.debug and settings.secret_key.strip() in _INSECURE_SECRET_KEYS:
+    raise RuntimeError(
+        "SECRET_KEY must be set to a strong random value in production "
+        "(generate with: openssl rand -hex 32). Set DEBUG=true only for local development."
+    )
+
 app = FastAPI(
     title=settings.app_name,
     version="1.0.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if settings.debug else None,
+    redoc_url="/api/redoc" if settings.debug else None,
+    openapi_url="/api/openapi.json" if settings.debug else None,
 )
+
+# Simple in-memory rate limiter for auth & invite validation endpoints
+# (matches previous nginx limit_req: ~10 req/min + burst 10 = max 20 per 60s window)
+_RATE_LIMIT_PATTERN = re.compile(r"^/api/(auth/(login|register|setup)|invites/validate/)")
+_RATE_LIMIT_MAX_REQUESTS = 20
+_RATE_LIMIT_WINDOW_SECONDS = 60.0
+_rate_limit_buckets: dict[str, deque[float]] = defaultdict(deque)
+_rate_limit_lock = Lock()
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    if _RATE_LIMIT_PATTERN.match(request.url.path):
+        ip = _client_ip(request)
+        now = time.monotonic()
+        with _rate_limit_lock:
+            bucket = _rate_limit_buckets[ip]
+            cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
+            while bucket and bucket[0] < cutoff:
+                bucket.popleft()
+            if len(bucket) >= _RATE_LIMIT_MAX_REQUESTS:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Too many requests. Please try again shortly."},
+                )
+            bucket.append(now)
+
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -45,3 +104,23 @@ def get_public_config():
         "movie_list_heading": settings.movie_list_heading,
         "sidebar_logo_url": settings.sidebar_logo_url,
     }
+
+
+# Serve built Vue frontend (present inside the consolidated Docker image)
+_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+if _STATIC_DIR.is_dir():
+    _assets_dir = _STATIC_DIR / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=_assets_dir), name="assets")
+
+    _static_root = _STATIC_DIR.resolve()
+    _index_file = _static_root / "index.html"
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = (_static_root / full_path).resolve()
+        if candidate.is_file() and candidate.is_relative_to(_static_root):
+            return FileResponse(candidate)
+        return FileResponse(_index_file)

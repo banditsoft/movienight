@@ -40,7 +40,7 @@ def test_first_run_setup_flow(client: TestClient):
     resp = client.post(
         "/api/auth/setup",
         json={
-            "email": "owner@filmclub.local",
+            "email": "owner@movienight.local",
             "display_name": "Owen",
             "password": "ownerpassword123",
         },
@@ -69,10 +69,10 @@ def test_login_and_invite_only_registration(client: TestClient, admin_user: User
     assert client.get("/api/auth/bootstrap-status").json()["has_users"] is True
 
     # Invalid password rejected
-    bad = client.post("/api/auth/login", json={"email": "admin@filmclub.local", "password": "wrong"})
+    bad = client.post("/api/auth/login", json={"email": "admin@movienight.local", "password": "wrong"})
     assert bad.status_code == 401
 
-    admin_headers = login_headers(client, "admin@filmclub.local", "adminpass123")
+    admin_headers = login_headers(client, "admin@movienight.local", "adminpass123")
     me = client.get("/api/auth/me", headers=admin_headers)
     assert me.status_code == 200
     assert me.json()["is_admin"] is True
@@ -95,7 +95,7 @@ def test_login_and_invite_only_registration(client: TestClient, admin_user: User
 
 
 def test_independent_watch_status_and_filtering(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    owen = login_headers(client, "admin@movienight.local", "adminpass123")
     jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
 
     # Owen adds a movie
@@ -131,7 +131,7 @@ def test_independent_watch_status_and_filtering(client: TestClient, admin_user: 
 
 
 def test_blind_ratings_1_to_10_enforcement(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    owen = login_headers(client, "admin@movienight.local", "adminpass123")
     jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
 
     movie_id = client.post("/api/movies", json={"title": "Interstellar", "release_year": 2014}, headers=owen).json()["id"]
@@ -166,7 +166,7 @@ def test_blind_ratings_1_to_10_enforcement(client: TestClient, admin_user: User)
 
 
 def test_reviews_limit_duplicates_and_skips(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    owen = login_headers(client, "admin@movienight.local", "adminpass123")
     jess = _create_member(client, owen, "jess@example.com", "Jess")["headers"]
     movie_id = client.post("/api/movies", json={"title": "The Matrix", "release_year": 1999}, headers=owen).json()["id"]
 
@@ -200,7 +200,7 @@ def test_reviews_limit_duplicates_and_skips(client: TestClient, admin_user: User
 
 
 def test_tmdb_unconfigured_fallback(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    owen = login_headers(client, "admin@movienight.local", "adminpass123")
     resp = client.get("/api/movies/tmdb/search?query=Dune", headers=owen)
     assert resp.status_code == 200
     assert resp.json()["configured"] is False
@@ -208,7 +208,7 @@ def test_tmdb_unconfigured_fallback(client: TestClient, admin_user: User):
 
 
 def test_profile_and_settings_update(client: TestClient, admin_user: User):
-    owen = login_headers(client, "admin@filmclub.local", "adminpass123")
+    owen = login_headers(client, "admin@movienight.local", "adminpass123")
     prof = client.put("/api/profile", json={"display_name": "Owen J", "avatar_color": "#22c55e"}, headers=owen)
     assert prof.status_code == 200
     assert prof.json()["display_name"] == "Owen J"
@@ -228,4 +228,4 @@ def test_profile_and_settings_update(client: TestClient, admin_user: User):
         headers=owen,
     )
     assert pw.status_code == 200
-    login_headers(client, "admin@filmclub.local", "newpassword123")
+    login_headers(client, "admin@movienight.local", "newpassword123")

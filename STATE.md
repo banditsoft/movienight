@@ -1,4 +1,4 @@
-# Project State - Film Club App
+# Project State - Movie Night
 
 ### Agent Rules
 - Never run `git commit`, `git push`, or other git write commands. Leave all changes uncommitted so I can review and commit them myself.
@@ -39,7 +39,7 @@ Then open **http://localhost:3001** (API docs: **http://localhost:8000/api/docs*
 #### Implemented & Rebuilt
 - **Foundation & Repo Hygiene:**
   - Updated `.gitignore` to ignore `data/` and runtime DB artifacts.
-  - Updated `docker-compose.yml` to use named volume `filmclub_db_data`, Postgres 16 healthcheck, backend port `8000`, frontend port `3001`.
+  - Updated `docker-compose.yml` to use named volume `movienight_db_data`, Postgres 16 healthcheck, backend port `8000`, frontend port `3001`.
   - Removed obsolete stub (`backend/main.py`, `backend/app/routes/`, `backend/db/`, `backend/tmdb/`, `backend/services/`), legacy LOTR strings, and broken frontend wireframes.
 - **Backend (`backend/app/`):**
   - Unified FastAPI entrypoint (`app/main.py`) mounted under `/api` matching `frontend/nginx.conf`.

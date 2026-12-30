@@ -1,4 +1,4 @@
-# Film Club App Frontend
+# Movie Night Frontend
 
 ## Project Structure
 

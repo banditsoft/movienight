@@ -1,6 +1,6 @@
 {
-  "name": "Film Club — Shared Movie List",
-  "short_name": "Film Club",
+  "name": "Movie Night — Shared Movie List",
+  "short_name": "Movie Night",
   "description": "Self-hosted private movie club app for tracking movies, watch status, blind ratings, and short reviews.",
   "start_url": "/",
   "display": "standalone",

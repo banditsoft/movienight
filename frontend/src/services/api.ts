@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios'
 
-const TOKEN_KEY = 'filmclub_token'
+const TOKEN_KEY = 'movienight_token'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',

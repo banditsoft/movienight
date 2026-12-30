@@ -1,4 +1,4 @@
-"""Initial schema for Film Club App.
+"""Initial schema for Movie Night.
 
 Revision ID: 001_initial_schema
 Revises:

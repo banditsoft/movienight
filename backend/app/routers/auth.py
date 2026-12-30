@@ -72,7 +72,7 @@ def first_run_setup(payload: SetupRequest, session: Session = Depends(get_sessio
             )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error during setup: {exc.orig}",
+            detail="Database error during setup",
         )
 
     session.add(UserSettings(user_id=user.id))  # type: ignore[arg-type]

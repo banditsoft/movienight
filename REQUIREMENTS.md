@@ -1,4 +1,4 @@
-# Film Club App
+# Movie Night
 ## Project Requirements and Technical Specification
 
 **Document version:** 2.4
@@ -429,7 +429,7 @@ Performance optimization guidelines:
 Docker Compose deployment configuration:
 
 ### Services
-- PostgreSQL 16 database (named Docker volume `filmclub_db_data`)
+- PostgreSQL 16 database (named Docker volume `movienight_db_data`)
 - FastAPI backend (port `8000`, API docs at `/api/docs`)
 - Vue 3 frontend served by Nginx reverse proxy (host port **`3001`** → container port `80`; port `3000` is reserved on host)
 - Redis cache (optional, not currently included)

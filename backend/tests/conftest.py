@@ -44,7 +44,7 @@ def client(session: Session) -> Generator[TestClient, None, None]:
 @pytest.fixture()
 def admin_user(session: Session) -> User:
     user = User(
-        email="admin@filmclub.local",
+        email="admin@movienight.local",
         display_name="Owen",
         password_hash=hash_password("adminpass123"),
         avatar_color="#7c3aed",

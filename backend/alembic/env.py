@@ -1,4 +1,4 @@
-"""Alembic environment configuration for Film Club App."""
+"""Alembic environment configuration for Movie Night."""
 from logging.config import fileConfig
 from pathlib import Path
 import sys

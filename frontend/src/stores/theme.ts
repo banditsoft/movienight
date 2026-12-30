@@ -21,8 +21,8 @@ export const ACCENT_OPTIONS: AccentOption[] = [
   { id: 'emerald', label: 'Emerald', swatch: '#10b981' },
 ]
 
-const MODE_KEY = 'filmclub_theme_mode'
-const ACCENT_KEY = 'filmclub_theme_accent'
+const MODE_KEY = 'movienight_theme_mode'
+const ACCENT_KEY = 'movienight_theme_accent'
 
 export const useThemeStore = defineStore('theme', () => {
   const mode = ref<ThemeMode>((localStorage.getItem(MODE_KEY) as ThemeMode) || 'dark')

@@ -11,11 +11,11 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Film Club App API"
+    app_name: str = "Movie Night API"
     debug: bool = False
 
     # Database
-    database_url: str = "postgresql://filmclub:filmclub_dev_secret@db:5432/filmclub"
+    database_url: str = "postgresql://movienight:movienight_dev_secret@db:5432/movienight"
 
     # Auth / JWT
     secret_key: str = "dev-only-insecure-secret-key-change-in-production"

@@ -1,4 +1,4 @@
-# Film Club App
+# Movie Night
 
 A self-hosted private movie club web application for tracking a shared movie list, independent watched status, 1–10 blind ratings, short reviews (140 chars), and skip logs.
 
@@ -55,5 +55,5 @@ cd frontend && npm run typecheck && npm run build
 ## Notes
 
 - Port `3001` is mapped for the frontend because port `3000` is reserved on the host.
-- Database data is stored in the Docker named volume `filmclub_db_data` (not inside the repo).
+- Database data is stored in the Docker named volume `movienight_db_data` (not inside the repo).
 - `REQUIREMENTS.md` remains frozen as the project specification; Stage 6–7 items (notifications delivery, Groups/Events/RSVP, PWA service worker, spinning wheel) are deferred.

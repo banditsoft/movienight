@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local development runner for the Film Club App backend."""
+"""Local development runner for the Movie Night backend."""
 import uvicorn
 
 if __name__ == "__main__":

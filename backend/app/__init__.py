@@ -1,2 +1,2 @@
-"""Film Club App backend package."""
+"""Movie Night backend package."""
 __version__ = "1.0.0"

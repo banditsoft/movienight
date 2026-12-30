@@ -26,6 +26,9 @@ services:
       SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key-change-in-production}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3001}
       SIDEBAR_HEADING: ${SIDEBAR_HEADING:-Movie Night}

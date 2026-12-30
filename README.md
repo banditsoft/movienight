@@ -2,7 +2,7 @@
 
 > **Status: Beta** — This project is actively being developed and tested. Core features are working, though breaking changes and rough edges may still occur.
 
-A private, self-hosted app for you and your friends to run a movie club together. Build a shared watchlist, keep track of what you've seen, leave quick ratings and short reviews without spoiling anyone else's opinion, and easily keep track of what to watch next.
+A self-hosted app for you and your friends to run a movie club together. Build a shared watchlist, keep track of what you've seen, leave quick ratings and short reviews without spoiling anyone else's opinion, and easily keep track of what to watch next.
 
 ## Core Features
 

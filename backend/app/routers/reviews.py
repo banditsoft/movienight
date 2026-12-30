@@ -9,6 +9,7 @@ from app.core.security import get_current_user
 from app.models import Movie, Review, User, utcnow
 from app.schemas import ReviewCreateRequest, ReviewOut
 from app.services.helpers import user_to_brief
+from app.services.notifications import notify_new_review
 
 router = APIRouter(tags=["Reviews"])
 
@@ -56,7 +57,8 @@ def create_review(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    if not session.get(Movie, movie_id):
+    movie = session.get(Movie, movie_id)
+    if not movie:
         raise HTTPException(status_code=404, detail="Movie not found")
 
     existing = session.exec(
@@ -76,6 +78,7 @@ def create_review(
     session.add(review)
     session.commit()
     session.refresh(review)
+    notify_new_review(session, current_user, movie)
     return _review_out(review, current_user, current_user.id)  # type: ignore[arg-type]
 
 

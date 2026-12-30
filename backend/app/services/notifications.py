@@ -1,0 +1,233 @@
+"""In-app notification creation and optional Web Push (VAPID) delivery."""
+import json
+import logging
+from typing import Iterable, List, Optional
+
+from sqlmodel import Session, select
+
+from app.core.config import get_settings
+from app.models import Movie, Notification, PushSubscription, Rating, User, UserSettings, utcnow
+
+logger = logging.getLogger(__name__)
+
+
+def _recipient_ids_for_pref(
+    session: Session,
+    *,
+    actor_user_id: int,
+    pref_field: str,
+    default_enabled: bool,
+    restrict_to_ids: Optional[set[int]] = None,
+) -> List[int]:
+    """Return active user IDs (excluding actor) who have the given preference enabled."""
+    query = select(User).where(User.is_active == True)  # noqa: E712
+    users = session.exec(query).all()
+    if not users:
+        return []
+
+    settings_rows = session.exec(select(UserSettings)).all()
+    settings_map = {s.user_id: s for s in settings_rows}
+
+    recipients: List[int] = []
+    for user in users:
+        uid = user.id
+        if uid is None or uid == actor_user_id:
+            continue
+        if restrict_to_ids is not None and uid not in restrict_to_ids:
+            continue
+        user_settings = settings_map.get(uid)
+        enabled = getattr(user_settings, pref_field, default_enabled) if user_settings else default_enabled
+        if enabled:
+            recipients.append(uid)
+    return recipients
+
+
+def send_web_push_to_users(
+    session: Session,
+    user_ids: Iterable[int],
+    *,
+    title: str,
+    body: str,
+    url: str,
+    tag: str,
+) -> int:
+    """Send a Web Push notification to all stored subscriptions for the given users.
+
+    Silently skips when VAPID keys or `pywebpush` are not configured, and prunes
+    expired (404 / 410) subscriptions automatically.
+    """
+    settings = get_settings()
+    if not settings.web_push_configured:
+        return 0
+
+    id_list = list(set(user_ids))
+    if not id_list:
+        return 0
+
+    try:
+        from pywebpush import WebPushException, webpush  # type: ignore[import-untyped]
+    except ImportError:
+        logger.warning("VAPID keys are set, but pywebpush is not installed; skipping web push.")
+        return 0
+
+    subs = session.exec(
+        select(PushSubscription).where(PushSubscription.user_id.in_(id_list))  # type: ignore[attr-defined]
+    ).all()
+    if not subs:
+        return 0
+
+    payload = json.dumps({
+        "title": title,
+        "body": body,
+        "url": url,
+        "tag": tag,
+    })
+    vapid_claims = {"sub": settings.effective_vapid_subject}
+    sent = 0
+    stale_subs: List[PushSubscription] = []
+
+    for sub in subs:
+        try:
+            webpush(
+                subscription_info={
+                    "endpoint": sub.endpoint,
+                    "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
+                },
+                data=payload,
+                vapid_private_key=settings.vapid_private_key.strip(),
+                vapid_claims=vapid_claims,
+            )
+            sent += 1
+        except WebPushException as exc:
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            if status_code in (404, 410):
+                stale_subs.append(sub)
+            else:
+                logger.warning("Web push delivery failed (status=%s): %s", status_code, exc)
+        except Exception as exc:  # pragma: no cover - defensive guard
+            logger.warning("Unexpected web push error: %s", exc)
+
+    if stale_subs:
+        for sub in stale_subs:
+            session.delete(sub)
+        session.commit()
+
+    return sent
+
+
+def _dispatch(
+    session: Session,
+    *,
+    recipient_ids: List[int],
+    actor_user_id: int,
+    movie_id: int,
+    notif_type: str,
+    title: str,
+    body: str,
+    link: str,
+) -> int:
+    if not recipient_ids:
+        return 0
+
+    now = utcnow()
+    for uid in recipient_ids:
+        session.add(
+            Notification(
+                user_id=uid,
+                actor_user_id=actor_user_id,
+                movie_id=movie_id,
+                type=notif_type,
+                title=title[:140],
+                body=body[:280],
+                link=link[:255],
+                is_read=False,
+                created_at=now,
+            )
+        )
+    session.commit()
+
+    send_web_push_to_users(
+        session,
+        recipient_ids,
+        title=title,
+        body=body,
+        url=link,
+        tag=f"{notif_type}-{movie_id}",
+    )
+    return len(recipient_ids)
+
+
+def notify_new_movie(session: Session, actor: User, movie: Movie) -> int:
+    """Notify members with `notification_new_movies` enabled when a movie is added."""
+    if actor.id is None or movie.id is None:
+        return 0
+    recipients = _recipient_ids_for_pref(
+        session,
+        actor_user_id=actor.id,
+        pref_field="notification_new_movies",
+        default_enabled=True,
+    )
+    year_suffix = f" ({movie.release_year})" if movie.release_year else ""
+    return _dispatch(
+        session,
+        recipient_ids=recipients,
+        actor_user_id=actor.id,
+        movie_id=movie.id,
+        notif_type="new_movie",
+        title="New movie added",
+        body=f"{actor.display_name} added {movie.title}{year_suffix}",
+        link=f"/movies/{movie.id}",
+    )
+
+
+def notify_new_rating(session: Session, actor: User, movie: Movie) -> int:
+    """Notify members who have rated this movie and enabled `notification_new_ratings`.
+
+    Intentionally omits the numeric score so push previews never spoil blind ratings.
+    """
+    if actor.id is None or movie.id is None:
+        return 0
+    rated_user_ids = set(
+        session.exec(
+            select(Rating.user_id).where(Rating.movie_id == movie.id)
+        ).all()
+    )
+    recipients = _recipient_ids_for_pref(
+        session,
+        actor_user_id=actor.id,
+        pref_field="notification_new_ratings",
+        default_enabled=False,
+        restrict_to_ids=rated_user_ids,
+    )
+    return _dispatch(
+        session,
+        recipient_ids=recipients,
+        actor_user_id=actor.id,
+        movie_id=movie.id,
+        notif_type="new_rating",
+        title="New rating",
+        body=f"{actor.display_name} rated {movie.title}",
+        link=f"/movies/{movie.id}",
+    )
+
+
+def notify_new_review(session: Session, actor: User, movie: Movie) -> int:
+    """Notify members with `notification_new_reviews` enabled when a review is posted."""
+    if actor.id is None or movie.id is None:
+        return 0
+    recipients = _recipient_ids_for_pref(
+        session,
+        actor_user_id=actor.id,
+        pref_field="notification_new_reviews",
+        default_enabled=False,
+    )
+    return _dispatch(
+        session,
+        recipient_ids=recipients,
+        actor_user_id=actor.id,
+        movie_id=movie.id,
+        notif_type="new_review",
+        title="New review",
+        body=f"{actor.display_name} reviewed {movie.title}",
+        link=f"/movies/{movie.id}",
+    )

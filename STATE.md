@@ -17,8 +17,12 @@
 - [x] Add basic admin user management (enable/disable user, single-use 24h password reset links)
 - [ ] Clean up local ignored artifacts (`movienight.tar`, `data/db/`) when no longer needed
 
-#### Notifications (Future)
-- [ ] In-app / email notifications delivery wired to existing `user_settings` toggles
+#### Notifications (Stage 6)
+- [x] In-app notifications (`notifications` table, Alembic `003_notifications`, `/notifications` view, sidebar/mobile unread badges, triggers wired to `user_settings` toggles; blind-rating safe)
+- [x] Optional PWA Web Push support (`push_subscriptions` table, VAPID env vars, `pywebpush`, `/sw.js` service worker, Settings enable/disable/test controls)
+- [ ] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `notifications` branch end-to-end
+- [ ] Optional: generate VAPID keys and enable `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` in production `.env`
+- [ ] Optional: email notification delivery (not yet implemented)
 
 #### Finalisation & Extras (Future)
 - [ ] PWA icons (`frontend/public/manifest.json`) and service worker / offline support

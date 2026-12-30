@@ -9,7 +9,7 @@ from sqlmodel import Session, delete, select
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.security import get_current_user
-from app.models import Movie, Rating, Review, SkipLog, User, WatchStatus, utcnow
+from app.models import Movie, Notification, Rating, Review, SkipLog, User, WatchStatus, utcnow
 from app.schemas import (
     MovieCounts,
     MovieCreate,
@@ -24,6 +24,7 @@ from app.schemas import (
     WatchToggleResponse,
 )
 from app.services.helpers import dump_genres, extract_year, parse_genres, user_to_brief
+from app.services.notifications import notify_new_movie
 from app.services.tmdb import TMDBError, get_tmdb_movie_details, search_tmdb_movies
 
 router = APIRouter(prefix="/movies", tags=["Movies"])
@@ -193,6 +194,7 @@ async def tmdb_import(
     session.add(movie)
     session.commit()
     session.refresh(movie)
+    notify_new_movie(session, current_user, movie)
     return _build_movie_detail(movie, current_user, session)
 
 
@@ -309,6 +311,7 @@ def create_movie(
     session.add(movie)
     session.commit()
     session.refresh(movie)
+    notify_new_movie(session, current_user, movie)
     return _build_movie_detail(movie, current_user, session)
 
 
@@ -369,7 +372,7 @@ def delete_movie(
     if movie.added_by_user_id != current_user.id and not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Only the member who added this movie or an admin can delete it")
 
-    for model in (WatchStatus, Rating, Review, SkipLog):
+    for model in (WatchStatus, Rating, Review, SkipLog, Notification):
         session.exec(delete(model).where(model.movie_id == movie_id))
     session.delete(movie)
     session.commit()

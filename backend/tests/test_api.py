@@ -305,3 +305,83 @@ def test_admin_enable_disable_and_password_reset(client: TestClient, admin_user:
     assert dem.status_code == 200
     assert dem.json()["is_admin"] is False
     assert client.get("/api/invites", headers=jess_new_headers).status_code == 403
+
+
+def test_notifications_and_push_status(client: TestClient, admin_user: User):
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+
+    # Invite & register a second member (Sam)
+    inv = client.post("/api/invites", json={"email": "sam@example.com"}, headers=alex)
+    assert inv.status_code == 201
+    reg = client.post(
+        "/api/auth/register",
+        json={"token": inv.json()["token"], "display_name": "Sam", "password": "memberpass123"},
+    )
+    assert reg.status_code == 201
+    sam = login_headers(client, "sam@example.com", "memberpass123")
+
+    # Enable rating & review notifications for Alex
+    upd = client.put(
+        "/api/profile/settings",
+        json={"notification_new_ratings": True, "notification_new_reviews": True},
+        headers=alex,
+    )
+    assert upd.status_code == 200
+
+    # Alex adds a movie -> Sam gets a new_movie notification (default True), Alex does not
+    mv = client.post("/api/movies", json={"title": "Arrival", "release_year": 2016}, headers=alex)
+    assert mv.status_code == 201
+    movie_id = mv.json()["id"]
+
+    sam_notifs = client.get("/api/notifications", headers=sam).json()
+    assert sam_notifs["unread_count"] == 1
+    assert sam_notifs["items"][0]["type"] == "new_movie"
+    assert sam_notifs["items"][0]["link"] == f"/movies/{movie_id}"
+    assert client.get("/api/notifications", headers=alex).json()["unread_count"] == 0
+
+    # Sam rates before Alex -> Alex has NOT rated yet, so Alex gets NO rating notification
+    assert client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 9}, headers=sam).status_code == 200
+    assert client.get("/api/notifications", headers=alex).json()["unread_count"] == 0
+
+    # Sam posts a review -> Alex gets a new_review notification
+    assert client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Brilliant sci-fi."}, headers=sam).status_code == 201
+    alex_notifs = client.get("/api/notifications", headers=alex).json()
+    assert alex_notifs["unread_count"] == 1
+    assert alex_notifs["items"][0]["type"] == "new_review"
+
+    # Alex rates the movie, then invite a 3rd member (Pat) who rates it -> Alex gets a blind-safe new_rating notification
+    assert client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 8}, headers=alex).status_code == 200
+    inv2 = client.post("/api/invites", json={"email": "pat@example.com"}, headers=alex)
+    client.post(
+        "/api/auth/register",
+        json={"token": inv2.json()["token"], "display_name": "Pat", "password": "memberpass123"},
+    )
+    pat = login_headers(client, "pat@example.com", "memberpass123")
+    assert client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 10}, headers=pat).status_code == 200
+
+    alex_notifs = client.get("/api/notifications", headers=alex).json()
+    rating_items = [n for n in alex_notifs["items"] if n["type"] == "new_rating"]
+    assert len(rating_items) == 1
+    assert "10" not in rating_items[0]["body"]  # Never leaks numeric score
+
+    # Mark one read, mark all read, clear all
+    first_id = alex_notifs["items"][0]["id"]
+    assert client.post(f"/api/notifications/{first_id}/read", headers=alex).status_code == 200
+    assert client.post("/api/notifications/read-all", headers=alex).status_code == 200
+    assert client.get("/api/notifications", headers=alex).json()["unread_count"] == 0
+    assert client.delete("/api/notifications", headers=alex).status_code == 204
+    assert client.get("/api/notifications", headers=alex).json()["items"] == []
+
+    # Web Push endpoints report unconfigured cleanly when VAPID keys are absent
+    key_resp = client.get("/api/notifications/push/vapid-public-key", headers=alex)
+    assert key_resp.status_code == 200
+    assert key_resp.json() == {"configured": False, "public_key": None}
+    status_resp = client.get("/api/notifications/push/status", headers=alex)
+    assert status_resp.status_code == 200
+    assert status_resp.json() == {"configured": False, "subscription_count": 0}
+    sub_resp = client.post(
+        "/api/notifications/push/subscribe",
+        json={"endpoint": "https://push.example/sub", "keys": {"p256dh": "abc", "auth": "def"}},
+        headers=alex,
+    )
+    assert sub_resp.status_code == 503

@@ -190,3 +190,30 @@ export interface UserSettings {
   notification_new_ratings: boolean
   notification_new_reviews: boolean
 }
+
+export interface NotificationItem {
+  id: number
+  type: 'new_movie' | 'new_rating' | 'new_review' | string
+  title: string
+  body: string
+  link: string
+  movie_id: number | null
+  actor: UserBrief | null
+  is_read: boolean
+  created_at: string
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[]
+  unread_count: number
+}
+
+export interface PushPublicKeyResponse {
+  configured: boolean
+  public_key: string | null
+}
+
+export interface PushStatusResponse {
+  configured: boolean
+  subscription_count: number
+}

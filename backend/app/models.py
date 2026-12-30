@@ -137,4 +137,33 @@ class PasswordResetToken(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", index=True)
     expires_at: datetime
     used_at: Optional[datetime] = Field(default=None)
+    created_at: datetime = Field(default=utcnow)
+
+
+class Notification(SQLModel, table=True):
+    """In-app notification delivered to a user based on their preferences."""
+    __tablename__ = "notifications"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    actor_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
+    movie_id: Optional[int] = Field(default=None, foreign_key="movies.id", index=True)
+    type: str = Field(max_length=32, index=True)  # new_movie | new_rating | new_review
+    title: str = Field(max_length=140)
+    body: str = Field(max_length=280)
+    link: str = Field(max_length=255)
+    is_read: bool = Field(default=False, index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class PushSubscription(SQLModel, table=True):
+    """Web Push (VAPID) subscription for a user's browser/PWA device."""
+    __tablename__ = "push_subscriptions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    endpoint: str = Field(unique=True, max_length=1024)
+    p256dh: str = Field(max_length=255)
+    auth: str = Field(max_length=255)
+    user_agent: Optional[str] = Field(default=None, max_length=255)
     created_at: datetime = Field(default_factory=utcnow)

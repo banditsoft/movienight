@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     # External APIs
     tmdb_api_key: str = ""
 
+    # Web Push (VAPID) — optional; enables mobile/PWA push notifications
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = ""
+
     # CORS & links (CORS_ORIGINS defaults to APP_BASE_URL when blank)
     cors_origins: str = ""
     app_base_url: str = "http://localhost:3001"
@@ -53,6 +58,17 @@ class Settings(BaseSettings):
     def tmdb_configured(self) -> bool:
         key = (self.tmdb_api_key or "").strip()
         return bool(key) and key.lower() not in {"your_api_key_here", "your_tmdb_api_key_here"}
+
+    @property
+    def web_push_configured(self) -> bool:
+        return bool((self.vapid_public_key or "").strip() and (self.vapid_private_key or "").strip())
+
+    @property
+    def effective_vapid_subject(self) -> str:
+        subj = (self.vapid_subject or "").strip()
+        if subj:
+            return subj
+        return self.app_base_url.strip().rstrip("/") or "mailto:admin@localhost"
 
 
 @lru_cache

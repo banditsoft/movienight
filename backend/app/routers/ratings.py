@@ -7,6 +7,7 @@ from app.core.security import get_current_user
 from app.models import Movie, Rating, User, WatchStatus, utcnow
 from app.schemas import MovieRatingsResponse, RatingEntryOut, RatingUpsertRequest
 from app.services.helpers import user_to_brief
+from app.services.notifications import notify_new_rating
 
 router = APIRouter(prefix="/movies/{movie_id}/ratings", tags=["Ratings"])
 
@@ -78,13 +79,15 @@ def upsert_rating(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    if not session.get(Movie, movie_id):
+    movie = session.get(Movie, movie_id)
+    if not movie:
         raise HTTPException(status_code=404, detail="Movie not found")
 
     now = utcnow()
     existing = session.exec(
         select(Rating).where(Rating.movie_id == movie_id, Rating.user_id == current_user.id)
     ).first()
+    is_new_rating = existing is None
     if existing:
         existing.rating_value = payload.rating_value
         existing.updated_at = now
@@ -117,6 +120,8 @@ def upsert_rating(
             )
 
     session.commit()
+    if is_new_rating:
+        notify_new_rating(session, current_user, movie)
     return _build_ratings_response(movie_id, current_user, session)
 
 

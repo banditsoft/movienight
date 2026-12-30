@@ -100,10 +100,10 @@
     </section>
 
     <!-- Notification Preferences -->
-    <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
+    <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
       <div>
         <h2 class="text-lg font-bold text-white">Notification Preferences</h2>
-        <p class="text-xs text-slate-400 mt-0.5">Saved now and used when in-app/email notifications roll out in Stage 6.</p>
+        <p class="text-xs text-slate-400 mt-0.5">Choose which events create in-app and push notifications.</p>
       </div>
 
       <div class="space-y-3">
@@ -140,6 +140,61 @@
       >
         {{ savingPrefs ? 'Saving...' : 'Save Preferences' }}
       </button>
+
+      <!-- Mobile / PWA Push Notifications -->
+      <div class="pt-4 border-t border-navy-700/70 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-white">Push Notifications (This Device)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Receive alerts on mobile or desktop even when Movie Night is closed.
+          </p>
+        </div>
+
+        <p
+          v-if="!pushServerConfigured"
+          class="text-xs text-slate-400 rounded-xl bg-navy-900 border border-navy-700/70 px-3.5 py-2.5"
+        >
+          Push notifications aren't configured on this server yet. In-app notifications still work.
+        </p>
+        <p
+          v-else-if="!pushBrowserSupported"
+          class="text-xs text-slate-400 rounded-xl bg-navy-900 border border-navy-700/70 px-3.5 py-2.5"
+        >
+          This browser doesn't support Web Push. On iOS, install Movie Night to your Home Screen first.
+        </p>
+        <div v-else class="flex flex-wrap items-center gap-2.5">
+          <button
+            v-if="!pushSubscribed"
+            type="button"
+            :disabled="pushBusy"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-50"
+            @click="enablePush"
+          >
+            {{ pushBusy ? 'Enabling...' : 'Enable Push Notifications' }}
+          </button>
+          <template v-else>
+            <button
+              type="button"
+              :disabled="pushBusy"
+              class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-600 text-slate-100 text-xs font-semibold disabled:opacity-50"
+              @click="sendTestPush"
+            >
+              Send Test Notification
+            </button>
+            <button
+              type="button"
+              :disabled="pushBusy"
+              class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 border border-navy-700 text-slate-300 hover:text-white text-xs font-semibold disabled:opacity-50"
+              @click="disablePush"
+            >
+              Disable on This Device
+            </button>
+          </template>
+          <span v-if="pushSubscribed" class="text-xs text-emerald-400">
+            Enabled on this device
+          </span>
+        </div>
+      </div>
     </section>
 
     <!-- Change Password -->
@@ -182,8 +237,14 @@ import { useAuthStore } from '@/stores/auth'
 import { useMembersStore } from '@/stores/members'
 import { ACCENT_OPTIONS, useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
-import type { User, UserSettings } from '@/types'
+import type { PushStatusResponse, User, UserSettings } from '@/types'
 import { AVATAR_COLORS } from '@/utils/avatar'
+import {
+  getExistingPushSubscription,
+  isPushSupported,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
+} from '@/utils/push'
 
 const auth = useAuthStore()
 const membersStore = useMembersStore()
@@ -216,6 +277,11 @@ const savingProfile = ref(false)
 const savingPrefs = ref(false)
 const savingPassword = ref(false)
 
+const pushServerConfigured = ref(false)
+const pushBrowserSupported = isPushSupported()
+const pushSubscribed = ref(false)
+const pushBusy = ref(false)
+
 const preferenceItems: { key: keyof UserSettings; title: string; desc: string }[] = [
   { key: 'notification_new_movies', title: 'New movies added', desc: 'Alert when a member adds a movie to the list.' },
   { key: 'notification_new_ratings', title: 'New ratings', desc: 'Alert when someone rates a movie you have rated.' },
@@ -228,6 +294,61 @@ async function loadSettings() {
     Object.assign(prefs, data)
   } catch {
     // Keep defaults
+  }
+
+  try {
+    const { data } = await api.get<PushStatusResponse>('/notifications/push/status')
+    pushServerConfigured.value = data.configured
+  } catch {
+    pushServerConfigured.value = false
+  }
+
+  if (pushBrowserSupported) {
+    const existing = await getExistingPushSubscription()
+    pushSubscribed.value = Boolean(existing)
+  }
+}
+
+async function enablePush() {
+  pushBusy.value = true
+  try {
+    await subscribeToWebPush()
+    pushSubscribed.value = true
+    toast.success('Push notifications enabled on this device')
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : extractApiError(err, 'Failed to enable push notifications')
+    toast.error(msg)
+  } finally {
+    pushBusy.value = false
+  }
+}
+
+async function disablePush() {
+  pushBusy.value = true
+  try {
+    await unsubscribeFromWebPush()
+    pushSubscribed.value = false
+    toast.success('Push notifications disabled on this device')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to disable push notifications'))
+  } finally {
+    pushBusy.value = false
+  }
+}
+
+async function sendTestPush() {
+  pushBusy.value = true
+  try {
+    const { data } = await api.post<{ sent: number }>('/notifications/push/test')
+    if (data.sent > 0) {
+      toast.success('Test notification sent')
+    } else {
+      toast.error('No active push subscription found on the server')
+    }
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to send test notification'))
+  } finally {
+    pushBusy.value = false
   }
 }
 

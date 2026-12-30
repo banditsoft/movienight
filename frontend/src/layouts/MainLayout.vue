@@ -14,15 +14,30 @@
         </span>
         {{ configStore.sidebarHeading }}
       </router-link>
-      <button
-        type="button"
-        class="p-2 rounded-lg text-slate-300 hover:bg-navy-800"
-        @click="mobileMenuOpen = !mobileMenuOpen"
-        aria-label="Toggle menu"
-      >
-        <X v-if="mobileMenuOpen" class="h-5 w-5" />
-        <Menu v-else class="h-5 w-5" />
-      </button>
+      <div class="flex items-center gap-1">
+        <router-link
+          to="/notifications"
+          class="relative p-2 rounded-lg text-slate-300 hover:bg-navy-800"
+          aria-label="Notifications"
+        >
+          <Bell class="h-5 w-5" />
+          <span
+            v-if="notificationsStore.unreadCount > 0"
+            class="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white"
+          >
+            {{ notificationsStore.unreadCount > 9 ? '9+' : notificationsStore.unreadCount }}
+          </span>
+        </router-link>
+        <button
+          type="button"
+          class="p-2 rounded-lg text-slate-300 hover:bg-navy-800"
+          @click="mobileMenuOpen = !mobileMenuOpen"
+          aria-label="Toggle menu"
+        >
+          <X v-if="mobileMenuOpen" class="h-5 w-5" />
+          <Menu v-else class="h-5 w-5" />
+        </button>
+      </div>
     </div>
 
     <!-- Mobile backdrop -->
@@ -70,7 +85,16 @@
           @click="mobileMenuOpen = false"
         >
           <component :is="item.icon" class="h-5 w-5 shrink-0" />
-          <span>{{ item.label }}</span>
+          <span class="flex-1">{{ item.label }}</span>
+          <span
+            v-if="item.badge && item.badge() > 0"
+            class="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
+            :class="isNavActive(item.match)
+              ? 'bg-white/25 text-white'
+              : 'bg-brand-500 text-white'"
+          >
+            {{ item.badge() > 99 ? '99+' : item.badge() }}
+          </span>
         </router-link>
       </nav>
 
@@ -154,17 +178,19 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Clapperboard, Home, LogOut, Menu, Settings, Users, X } from 'lucide-vue-next'
+import { Bell, Clapperboard, Home, LogOut, Menu, Settings, Users, X } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigStore } from '@/stores/config'
 import { useMembersStore } from '@/stores/members'
+import { useNotificationsStore } from '@/stores/notifications'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const configStore = useConfigStore()
 const membersStore = useMembersStore()
+const notificationsStore = useNotificationsStore()
 
 const mobileMenuOpen = ref(false)
 let pollTimer: number | null = null
@@ -172,6 +198,13 @@ let pollTimer: number | null = null
 const navItems = [
   { to: '/movies', label: 'Movies', match: '/movies', icon: Home },
   { to: '/members', label: 'Members', match: '/members', icon: Users },
+  {
+    to: '/notifications',
+    label: 'Notifications',
+    match: '/notifications',
+    icon: Bell,
+    badge: () => notificationsStore.unreadCount,
+  },
   { to: '/settings', label: 'Settings', match: '/settings', icon: Settings },
 ]
 
@@ -180,15 +213,18 @@ function isNavActive(prefix: string): boolean {
 }
 
 async function handleLogout() {
+  notificationsStore.reset()
   await auth.logout()
   router.push({ name: 'Login' })
 }
 
 onMounted(() => {
   membersStore.fetchMembers().catch(() => {})
+  notificationsStore.fetchNotifications().catch(() => {})
   pollTimer = window.setInterval(() => {
     if (auth.isAuthenticated) {
       membersStore.fetchMembers().catch(() => {})
+      notificationsStore.fetchNotifications().catch(() => {})
     }
   }, 60_000)
 })

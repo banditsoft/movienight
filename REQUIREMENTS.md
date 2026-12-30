@@ -1,7 +1,7 @@
 # Movie Night
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.6
+**Document version:** 2.7
 **Last updated:** 30 December 2026
 
 ---
@@ -255,9 +255,11 @@ Database models for all entities:
 - `ratings` (id, user_id, movie_id, rating_value [1–10], created_at, updated_at) — unique `(user_id, movie_id)`
 - `reviews` (id, user_id, movie_id, review_text [<=140], created_at, updated_at) — unique `(user_id, movie_id)`
 - `skip_logs` (id, user_id, movie_id, reason [<=140], skipped_at) — unique `(user_id, movie_id)`
+- `notifications` (id, user_id, actor_user_id, movie_id, type [`new_movie` | `new_rating` | `new_review`], title [<=140], body [<=280], link, is_read, created_at)
+- `push_subscriptions` (id, user_id, endpoint, p256dh, auth, user_agent, created_at) — unique `endpoint`
 
 ### Future Enhancement Tables
-- Groups, Group_Members, Events, User_Events, Notifications
+- Groups, Group_Members, Events, User_Events
 
 ---
 
@@ -293,6 +295,10 @@ Backend RESTful API specifications:
 - `PUT /api/members/{id}/role` (admin only; promote/demote admin role, self-demote blocked)
 - `POST /api/members/{id}/reset-password` (admin only; generates single-use 24h reset link and invalidates prior unused links)
 - `PUT /api/profile`, `PUT /api/profile/password`, `GET / PUT /api/profile/settings`
+- `GET /api/notifications` (`unread_only`, `limit`; returns items and `unread_count`)
+- `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`, `DELETE /api/notifications`
+- `GET /api/notifications/push/vapid-public-key`, `GET /api/notifications/push/status`
+- `POST /api/notifications/push/subscribe`, `DELETE /api/notifications/push/subscribe`, `POST /api/notifications/push/test`
 
 > Interactive OpenAPI docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) are enabled only when `DEBUG=true`.
 
@@ -307,11 +313,12 @@ Backend RESTful API specifications:
 Vue 3 frontend with PWA capabilities:
 
 ### UI Components
-- Navigation sidebar (`Movies`, `Members`, `Settings`, `Users Online`)
+- Navigation sidebar (`Movies`, `Members`, `Notifications` with unread badge, `Settings`, `Users Online`)
 - Movie table and detail views with add-movie modal
 - User profile and activity view
 - Member directory and admin invite manager
-- Settings view (appearance, profile, password, notification preferences)
+- Notifications view (in-app feed, unread indicators, mark-all-read, clear-all) backed by service worker (`/sw.js`) for Web Push on mobile/PWA
+- Settings view (appearance, profile, password, notification preferences, per-device Web Push enable/disable/test)
 
 ### Responsive Design
 - Mobile-first approach
@@ -320,7 +327,7 @@ Vue 3 frontend with PWA capabilities:
 - Accessibility compliance (WCAG)
 
 ### State Management & Theming
-- Pinia stores for auth, config, movies, members, user, theme, and toasts
+- Pinia stores for auth, config, movies, members, notifications, theme, and toasts
 - API service layer
 - Client-side appearance settings in **Settings**: Dark / Light / System mode + 8 accent color themes (persisted in `localStorage`)
 - Runtime-configurable branding (`SIDEBAR_HEADING`, `MOVIE_LIST_HEADING`, `SIDEBAR_LOGO_URL`) loaded from `GET /api/config`
@@ -397,7 +404,7 @@ Docker Compose deployment configuration:
 ### Environment Variables
 See `.env.example` for full documentation:
 - **Required for production:** `POSTGRES_PASSWORD`, `SECRET_KEY`, `APP_BASE_URL`, `CORS_ORIGINS` (defaults to `APP_BASE_URL` when blank)
-- **Optional:** `TMDB_API_KEY`, `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
+- **Optional:** `TMDB_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional Web Push), `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
 - **Branding:** `SIDEBAR_HEADING` (default `Movie Night`), `MOVIE_LIST_HEADING` (default `Shared Movie List`), `SIDEBAR_LOGO_URL`
 - **Database & Debug:** `POSTGRES_DB`, `POSTGRES_USER`, `DEBUG` (default `false`; gates `/api/docs` and weak `SECRET_KEY` check)
 

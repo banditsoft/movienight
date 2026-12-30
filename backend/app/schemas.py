@@ -396,4 +396,47 @@ class UserSettingsUpdateRequest(BaseModel):
     notification_new_reviews: Optional[bool] = None
 
 
+# --- Notifications & Web Push ---
+
+class NotificationOut(BaseModel):
+    id: int
+    type: str
+    title: str
+    body: str
+    link: str
+    movie_id: Optional[int] = None
+    actor: Optional[UserBrief] = None
+    is_read: bool = False
+    created_at: datetime
+
+
+class NotificationListResponse(BaseModel):
+    items: List[NotificationOut]
+    unread_count: int
+
+
+class PushPublicKeyResponse(BaseModel):
+    configured: bool
+    public_key: Optional[str] = None
+
+
+class PushSubscriptionKeys(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=255)
+    auth: str = Field(min_length=1, max_length=255)
+
+
+class PushSubscriptionCreateRequest(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=1024)
+    keys: PushSubscriptionKeys
+
+
+class PushUnsubscribeRequest(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=1024)
+
+
+class PushStatusResponse(BaseModel):
+    configured: bool
+    subscription_count: int
+
+
 TokenResponse.model_rebuild()

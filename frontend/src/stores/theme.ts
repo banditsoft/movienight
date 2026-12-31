@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
-export type PresetAccent = 'blue' | 'violet' | 'green' | 'cyan' | 'pink' | 'amber' | 'indigo' | 'emerald'
+export type PresetAccent = 'blue' | 'violet' | 'green' | 'cyan' | 'pink' | 'amber' | 'indigo' | 'emerald' | 'slate'
 export type ThemeAccent = PresetAccent | 'custom'
 
 export interface AccentOption {
@@ -20,6 +20,7 @@ export const ACCENT_OPTIONS: AccentOption[] = [
   { id: 'amber', label: 'Amber', swatch: '#f59e0b' },
   { id: 'indigo', label: 'Indigo', swatch: '#6366f1' },
   { id: 'emerald', label: 'Emerald', swatch: '#10b981' },
+  { id: 'slate', label: 'Slate', swatch: '#4c719e' },
 ]
 
 const MODE_KEY = 'movienight_theme_mode'

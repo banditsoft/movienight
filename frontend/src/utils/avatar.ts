@@ -7,6 +7,7 @@ export const AVATAR_COLORS = [
   '#f59e0b',
   '#6366f1',
   '#10b981',
+  '#4c719e',
 ]
 
 export function getInitials(name: string): string {

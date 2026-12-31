@@ -70,6 +70,11 @@ html[data-accent='emerald'] {
   --brand-600: 5 150 105;
   --brand-700: 4 120 87;
 }
+html[data-accent='slate'] {
+  --brand-500: 76 113 158;
+  --brand-600: 63 93 130;
+  --brand-700: 49 74 103;
+}
 
 @layer base {
   html,

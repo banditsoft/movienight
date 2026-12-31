@@ -230,6 +230,7 @@ Backend RESTful API specifications:
 - `GET / POST /api/movies/{id}/reviews`, `PUT / DELETE /api/reviews/{id}` (max 140 chars)
 - `GET / POST / DELETE /api/movies/{id}/skips`
 - `GET /api/members`, `GET /api/members/{id}` (blind-locks unrated movie scores; admins also see disabled members)
+- `DELETE /api/members/{id}` (admin only; permanently deletes member, removes their activity/personal rows, nullifies owner FKs so retained records display `Deleted User`, and prunes them from `picker_rounds.participants_json`; self-delete blocked)
 - `PUT /api/members/{id}/status` (admin only; enable/disable account, self-disable blocked)
 - `PUT /api/members/{id}/role` (admin only; promote/demote admin role, self-demote blocked)
 - `POST /api/members/{id}/reset-password` (admin only; generates single-use 24h reset link and invalidates prior unused links)

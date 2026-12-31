@@ -133,3 +133,136 @@ def test_first_run_setup_restore_and_lockout(client: TestClient):
         files={"file": ("backup.json", io.BytesIO(export_bytes), "application/json")},
     )
     assert locked.status_code == 403
+
+
+def test_movies_export_import_requires_admin(client: TestClient, admin_user: User):
+    assert client.get("/api/admin/backup/movies/export").status_code == 401
+    assert client.post(
+        "/api/admin/backup/movies/import",
+        files={"file": ("movies.json", b"{}", "application/json")},
+    ).status_code == 401
+
+    admin_headers = login_headers(client, "admin@movienight.local", "adminpass123")
+    member = _create_member(client, admin_headers, "member2@example.com", "Member Two")
+
+    assert client.get("/api/admin/backup/movies/export", headers=member["headers"]).status_code == 403
+    assert client.post(
+        "/api/admin/backup/movies/import",
+        headers=member["headers"],
+        files={"file": ("movies.json", b"{}", "application/json")},
+    ).status_code == 403
+
+
+def test_movies_export_and_import_preserves_members_reviews_and_skips_duplicates(
+    client: TestClient,
+    admin_user: User,
+):
+    admin_headers = login_headers(client, "admin@movienight.local", "adminpass123")
+    member = _create_member(client, admin_headers, "reviewer@example.com", "Reviewer")
+
+    # Existing movie with a rating and review from member.
+    m1 = client.post(
+        "/api/movies",
+        json={
+            "title": "Dune",
+            "release_year": 2021,
+            "genres": ["Sci-Fi", "Adventure"],
+            "overview": "Spice on Arrakis.",
+            "tmdb_id": 438631,
+            "imdb_id": "tt1160419",
+        },
+        headers=admin_headers,
+    )
+    assert m1.status_code == 201, m1.text
+    m1_id = m1.json()["id"]
+
+    rating = client.put(
+        f"/api/movies/{m1_id}/ratings",
+        json={"rating_value": 10, "mark_watched": True},
+        headers=member["headers"],
+    )
+    assert rating.status_code == 200, rating.text
+
+    review = client.put(
+        f"/api/movies/{m1_id}/reviews",
+        json={"review_text": "Stunning cinematography."},
+        headers=member["headers"],
+    )
+    assert review.status_code == 200, review.text
+
+    # Export movie list and verify it contains only portable movie fields.
+    export_resp = client.get("/api/admin/backup/movies/export", headers=admin_headers)
+    assert export_resp.status_code == 200
+    assert export_resp.headers["content-type"].startswith("application/json")
+    assert "attachment;" in export_resp.headers["content-disposition"]
+
+    exported = json.loads(export_resp.content)
+    assert exported["format"] == "movienight-movies"
+    assert exported["schema_version"] == 1
+    assert "tables" not in exported
+    assert len(exported["movies"]) == 1
+    assert exported["movies"][0]["title"] == "Dune"
+    assert exported["movies"][0]["genres"] == ["Sci-Fi", "Adventure"]
+    assert "added_by_user_id" not in exported["movies"][0]
+
+    # Build an import payload containing:
+    # - duplicate title with different casing/whitespace (skipped)
+    # - duplicate tmdb_id with different title (skipped)
+    # - two new movies, one duplicated inside the same file (only first imported)
+    import_payload = {
+        "format": "movienight-movies",
+        "schema_version": 1,
+        "movies": [
+            {"title": "  dune  ", "release_year": 2021},
+            {"title": "Dune: Part One (Alt)", "release_year": 2021, "tmdb_id": 438631},
+            {"title": "Blade Runner 2049", "release_year": 2017, "genres": ["Sci-Fi"], "runtime": 164},
+            {"title": "blade runner 2049", "release_year": 2017},
+            {"title": "Arrival", "release_date": "2016-11-11", "imdb_id": "tt2543164"},
+        ],
+    }
+
+    # Invalid format fails cleanly without touching DB.
+    bad_resp = client.post(
+        "/api/admin/backup/movies/import",
+        headers=admin_headers,
+        files={"file": ("bad.json", b'{"format": "movienight-backup"}', "application/json")},
+    )
+    assert bad_resp.status_code == 400
+    assert client.get("/api/movies", headers=admin_headers).json()["total"] == 1
+
+    # Valid import adds only non-duplicate movies.
+    imp_resp = client.post(
+        "/api/admin/backup/movies/import",
+        headers=admin_headers,
+        files={
+            "file": (
+                "movies.json",
+                io.BytesIO(json.dumps(import_payload).encode("utf-8")),
+                "application/json",
+            )
+        },
+    )
+    assert imp_resp.status_code == 200, imp_resp.text
+    result = imp_resp.json()
+    assert result["imported_count"] == 2
+    assert result["skipped_count"] == 3
+    assert result["total_in_file"] == 5
+    assert result["skipped_titles"] == ["dune", "Dune: Part One (Alt)", "blade runner 2049"]
+
+    # Verify movie list now has all 3 unique movies, and release_year was extracted from release_date.
+    movies_list = client.get("/api/movies", headers=admin_headers).json()["items"]
+    titles = {m["title"] for m in movies_list}
+    assert titles == {"Dune", "Blade Runner 2049", "Arrival"}
+    arrival = next(m for m in movies_list if m["title"] == "Arrival")
+    assert arrival["release_year"] == 2016
+
+    # Verify existing member, rating, and review are completely untouched.
+    members = client.get("/api/members", headers=admin_headers).json()
+    assert any(u["display_name"] == "Reviewer" for u in members)
+
+    reviews = client.get(f"/api/movies/{m1_id}/reviews", headers=member["headers"]).json()
+    assert len(reviews) == 1
+    assert reviews[0]["review_text"] == "Stunning cinematography."
+
+    ratings = client.get(f"/api/movies/{m1_id}/ratings", headers=member["headers"]).json()
+    assert ratings["viewer_rating"] == 10

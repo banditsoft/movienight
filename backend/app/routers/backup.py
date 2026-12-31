@@ -12,6 +12,8 @@ from app.services.backup import (
     MAX_BACKUP_BYTES,
     BackupValidationError,
     export_backup_bytes,
+    export_movies_bytes,
+    import_movies,
     parse_backup_bytes,
     restore_backup,
 )
@@ -61,5 +63,53 @@ async def import_backup(
 
     return {
         "message": "Backup restored successfully. Please sign in again if your session changes.",
+        **result,
+    }
+
+
+@router.get("/movies/export")
+def download_movies_export(
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    data = export_movies_bytes(session)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    filename = f"movienight-movies-{stamp}.json"
+    return Response(
+        content=data,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/movies/import")
+async def import_movies_list(
+    file: UploadFile = File(...),
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    raw = await file.read(MAX_BACKUP_BYTES + 1)
+    if len(raw) > MAX_BACKUP_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Movie list file exceeds the 25 MB limit.",
+        )
+
+    try:
+        payload = parse_backup_bytes(raw)
+        result = import_movies(session, payload, admin)
+    except BackupValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    imported = result["imported_count"]
+    skipped = result["skipped_count"]
+    return {
+        "message": f"Imported {imported} movie(s). Skipped {skipped} duplicate(s).",
         **result,
     }

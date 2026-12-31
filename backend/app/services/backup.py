@@ -24,7 +24,9 @@ from app.models import (
     User,
     UserSettings,
     WatchStatus,
+    utcnow,
 )
+from app.services.helpers import dump_genres, extract_year, parse_genres
 from app.services.runtime_settings import (
     EXCLUDED_BACKUP_SECRET_KEYS,
     load_runtime_settings,
@@ -36,6 +38,8 @@ logger = logging.getLogger(__name__)
 
 BACKUP_FORMAT = "movienight-backup"
 BACKUP_SCHEMA_VERSION = 1
+MOVIES_EXPORT_FORMAT = "movienight-movies"
+MOVIES_EXPORT_SCHEMA_VERSION = 1
 MAX_BACKUP_BYTES = 25 * 1024 * 1024  # 25 MB
 
 # Ordered parent-before-child so inserts satisfy foreign keys; deletes run in reverse.
@@ -271,4 +275,197 @@ def restore_backup(session: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "counts": counts,
         "total_rows": sum(counts.values()),
+    }
+
+
+def _normalize_title(title: str) -> str:
+    return title.strip().lower()
+
+
+def export_movies(session: Session) -> Dict[str, Any]:
+    """Serialize only the shared movie list into a portable JSON-compatible dictionary."""
+    movies = session.exec(select(Movie).order_by(Movie.created_at.asc(), Movie.id.asc())).all()
+    items = [
+        {
+            "title": movie.title,
+            "original_title": movie.original_title,
+            "release_year": movie.release_year,
+            "release_date": movie.release_date,
+            "overview": movie.overview,
+            "poster_url": movie.poster_url,
+            "backdrop_url": movie.backdrop_url,
+            "genres": parse_genres(movie.genres),
+            "runtime": movie.runtime,
+            "tmdb_id": movie.tmdb_id,
+            "imdb_id": movie.imdb_id,
+            "tmdb_rating": movie.tmdb_rating,
+        }
+        for movie in movies
+    ]
+    return {
+        "format": MOVIES_EXPORT_FORMAT,
+        "schema_version": MOVIES_EXPORT_SCHEMA_VERSION,
+        "exported_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "movies": items,
+    }
+
+
+def export_movies_bytes(session: Session) -> bytes:
+    """Return formatted UTF-8 JSON bytes for movie list download."""
+    payload = export_movies(session)
+    return json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+
+
+def _clean_optional_str(raw: Dict[str, Any], field: str, idx: int, max_len: int | None = None) -> str | None:
+    val = raw.get(field)
+    if val is None:
+        return None
+    if not isinstance(val, str):
+        raise BackupValidationError(f"Movie at index {idx} has invalid '{field}' (expected string).")
+    cleaned = val.strip()
+    if not cleaned:
+        return None
+    if max_len is not None and len(cleaned) > max_len:
+        raise BackupValidationError(f"Movie at index {idx} has '{field}' exceeding {max_len} characters.")
+    return cleaned
+
+
+def _clean_optional_int(raw: Dict[str, Any], field: str, idx: int) -> int | None:
+    val = raw.get(field)
+    if val is None:
+        return None
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise BackupValidationError(f"Movie at index {idx} has invalid '{field}' (expected integer).")
+    return val
+
+
+def _clean_optional_float(raw: Dict[str, Any], field: str, idx: int) -> float | None:
+    val = raw.get(field)
+    if val is None:
+        return None
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise BackupValidationError(f"Movie at index {idx} has invalid '{field}' (expected number).")
+    return float(val)
+
+
+def _clean_genres(raw: Dict[str, Any], idx: int) -> str | None:
+    val = raw.get("genres")
+    if val is None:
+        return None
+    if isinstance(val, list):
+        if not all(isinstance(g, str) for g in val):
+            raise BackupValidationError(f"Movie at index {idx} has invalid 'genres' (expected list of strings).")
+        return dump_genres(val)
+    if isinstance(val, str):
+        return dump_genres(parse_genres(val))
+    raise BackupValidationError(f"Movie at index {idx} has invalid 'genres' (expected list of strings).")
+
+
+def import_movies(session: Session, payload: Dict[str, Any], admin_user: User) -> Dict[str, Any]:
+    """Import movies from a portable movie list JSON file, skipping duplicate titles/IDs."""
+    if payload.get("format") != MOVIES_EXPORT_FORMAT:
+        raise BackupValidationError(
+            f"Unsupported movie list format. Expected '{MOVIES_EXPORT_FORMAT}'."
+        )
+    if payload.get("schema_version") != MOVIES_EXPORT_SCHEMA_VERSION:
+        raise BackupValidationError(
+            f"Unsupported movie list schema version: {payload.get('schema_version')!r}. "
+            f"Expected {MOVIES_EXPORT_SCHEMA_VERSION}."
+        )
+
+    raw_movies = payload.get("movies")
+    if not isinstance(raw_movies, list):
+        raise BackupValidationError("Movie list file is missing a valid 'movies' array.")
+
+    # Validate all entries before inserting anything.
+    cleaned_entries: List[Dict[str, Any]] = []
+    for idx, raw in enumerate(raw_movies):
+        if not isinstance(raw, dict):
+            raise BackupValidationError(f"Movie at index {idx} must be a JSON object.")
+        raw_title = raw.get("title")
+        if not isinstance(raw_title, str) or not raw_title.strip():
+            raise BackupValidationError(f"Movie at index {idx} is missing a valid 'title'.")
+        title = raw_title.strip()
+        if len(title) > 255:
+            raise BackupValidationError(f"Movie at index {idx} has 'title' exceeding 255 characters.")
+
+        release_date = _clean_optional_str(raw, "release_date", idx, max_len=10)
+        release_year = _clean_optional_int(raw, "release_year", idx)
+        if release_year is None:
+            release_year = extract_year(release_date)
+
+        cleaned_entries.append(
+            {
+                "title": title,
+                "original_title": _clean_optional_str(raw, "original_title", idx, max_len=255),
+                "release_year": release_year,
+                "release_date": release_date,
+                "overview": _clean_optional_str(raw, "overview", idx),
+                "poster_url": _clean_optional_str(raw, "poster_url", idx, max_len=500),
+                "backdrop_url": _clean_optional_str(raw, "backdrop_url", idx, max_len=500),
+                "genres": _clean_genres(raw, idx),
+                "runtime": _clean_optional_int(raw, "runtime", idx),
+                "tmdb_id": _clean_optional_int(raw, "tmdb_id", idx),
+                "imdb_id": _clean_optional_str(raw, "imdb_id", idx, max_len=20),
+                "tmdb_rating": _clean_optional_float(raw, "tmdb_rating", idx),
+            }
+        )
+
+    existing_movies = session.exec(select(Movie)).all()
+    seen_titles = {_normalize_title(m.title) for m in existing_movies if m.title}
+    seen_tmdb_ids = {m.tmdb_id for m in existing_movies if m.tmdb_id is not None}
+    seen_imdb_ids = {m.imdb_id for m in existing_movies if m.imdb_id is not None}
+
+    now = utcnow()
+    to_add: List[Movie] = []
+    skipped_titles: List[str] = []
+
+    for entry in cleaned_entries:
+        norm_title = _normalize_title(entry["title"])
+        tmdb_id = entry["tmdb_id"]
+        imdb_id = entry["imdb_id"]
+
+        if (
+            norm_title in seen_titles
+            or (tmdb_id is not None and tmdb_id in seen_tmdb_ids)
+            or (imdb_id is not None and imdb_id in seen_imdb_ids)
+        ):
+            skipped_titles.append(entry["title"])
+            continue
+
+        seen_titles.add(norm_title)
+        if tmdb_id is not None:
+            seen_tmdb_ids.add(tmdb_id)
+        if imdb_id is not None:
+            seen_imdb_ids.add(imdb_id)
+
+        to_add.append(
+            Movie(
+                **entry,
+                added_by_user_id=admin_user.id,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+
+    try:
+        if to_add:
+            session.add_all(to_add)
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        logger.warning("Movie list import failed integrity check: %s", exc)
+        raise BackupValidationError(
+            "Movie list import failed database integrity checks (e.g. duplicate ID)."
+        ) from exc
+    except SQLAlchemyError as exc:
+        session.rollback()
+        logger.exception("Movie list import failed due to database error")
+        raise BackupValidationError("Database error while importing movie list.") from exc
+
+    return {
+        "imported_count": len(to_add),
+        "skipped_count": len(skipped_titles),
+        "total_in_file": len(cleaned_entries),
+        "skipped_titles": skipped_titles,
     }

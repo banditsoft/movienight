@@ -7,7 +7,7 @@ A self-hosted app for you and your friends to run a movie club together. Build a
 ## Core Features
 
 - **Private & invite-only:** Keep your club just for friends with simple one-time invite links.
-- **Simple admin tools:** Enable or disable member accounts, grant or remove admin access, and generate single-use 24-hour password reset links from the **Members** page.
+- **Simple admin tools:** Enable, disable, or permanently delete member accounts (removing their activity and showing **Deleted User** on retained records), grant or remove admin access, and generate single-use 24-hour password reset links from the **Members** page.
 - **Shared movie list:** Search for movies online to automatically pull in posters and details (or add them yourself), filter by watched or unwatched, and search by title, genre, year, or who added it.
 - **Your own watch history:** Mark movies as watched or unwatched anytime — it only updates your list, not anyone else's.
 - **Spoiler-free ratings:** Rate movies from 1 to 10 without seeing everyone else's scores or the group average until you've rated it yourself.

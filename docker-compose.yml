@@ -4,13 +4,13 @@ services:
     container_name: movienight_db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-movienight}
-      POSTGRES_USER: ${POSTGRES_USER:-movienight}
+      POSTGRES_DB: movienight
+      POSTGRES_USER: movienight
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-movienight_dev_secret}
     volumes:
       - movienight_db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-movienight} -d ${POSTGRES_DB:-movienight}"]
+      test: ["CMD-SHELL", "pg_isready -U movienight -d movienight"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,7 +22,7 @@ services:
     ports:
       - "${PORT:-3001}:8000"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-movienight}:${POSTGRES_PASSWORD:-movienight_dev_secret}@db:5432/${POSTGRES_DB:-movienight}
+      DATABASE_URL: postgresql://movienight:${POSTGRES_PASSWORD:-movienight_dev_secret}@db:5432/movienight
       SECRET_KEY: ${SECRET_KEY:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}

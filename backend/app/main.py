@@ -15,7 +15,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.database import get_engine, get_session
 from app.routers import admin_settings, auth, backup, email, invites, movies, notifications, picker, ratings, reviews, skips, users
-from app.services.runtime_settings import get_effective_branding, load_runtime_settings
+from app.services.runtime_settings import get_effective_branding, get_effective_smtp, load_runtime_settings
 from app.services.secrets import init_app_secrets
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ app = FastAPI(
 
 # Simple in-memory rate limiter for auth & invite validation endpoints
 # (matches previous nginx limit_req: ~10 req/min + burst 10 = max 20 per 60s window)
-_RATE_LIMIT_PATTERN = re.compile(r"^/api/(auth/(login|register|setup|reset-password)|invites/validate/)")
+_RATE_LIMIT_PATTERN = re.compile(r"^/api/(auth/(login|register|setup|reset-password|forgot-password)|invites/validate/)")
 _RATE_LIMIT_MAX_REQUESTS = 20
 _RATE_LIMIT_WINDOW_SECONDS = 60.0
 _rate_limit_buckets: dict[str, deque[float]] = defaultdict(deque)
@@ -104,7 +104,10 @@ def health_check():
 
 @app.get("/api/config", tags=["Config"])
 def get_public_config(session: Session = Depends(get_session)):
-    return get_effective_branding(session)
+    return {
+        **get_effective_branding(session),
+        "email_enabled": get_effective_smtp(session).configured,
+    }
 
 
 # Serve built Vue frontend (present inside the consolidated Docker image)

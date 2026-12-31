@@ -6,12 +6,14 @@ interface PublicConfig {
   sidebar_heading: string
   movie_list_heading: string
   sidebar_logo_url: string
+  email_enabled: boolean
 }
 
 export const useConfigStore = defineStore('config', () => {
   const sidebarHeading = ref('Movie Night')
   const movieListHeading = ref('Shared Movie List')
   const sidebarLogoUrl = ref('')
+  const emailEnabled = ref(false)
   const loaded = ref(false)
 
   function applyConfig(data: Partial<PublicConfig>) {
@@ -23,6 +25,9 @@ export const useConfigStore = defineStore('config', () => {
     }
     if (data.sidebar_logo_url !== undefined) {
       sidebarLogoUrl.value = data.sidebar_logo_url.trim()
+    }
+    if (data.email_enabled !== undefined) {
+      emailEnabled.value = Boolean(data.email_enabled)
     }
   }
 
@@ -41,6 +46,7 @@ export const useConfigStore = defineStore('config', () => {
     sidebarHeading,
     movieListHeading,
     sidebarLogoUrl,
+    emailEnabled,
     loaded,
     applyConfig,
     fetchConfig,

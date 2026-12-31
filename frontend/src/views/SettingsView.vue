@@ -1065,6 +1065,7 @@ function applyAdminSettings(data: AdminSettingsResponse) {
     sidebar_heading: data.sidebar_heading,
     movie_list_heading: data.movie_list_heading,
     sidebar_logo_url: data.sidebar_logo_url,
+    email_enabled: data.smtp_configured,
   })
 }
 

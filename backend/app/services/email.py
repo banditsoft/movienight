@@ -106,14 +106,20 @@ def send_password_reset_email(
     reset_url: str,
     expires_at: datetime,
     *,
+    self_service: bool = False,
     session: Optional[Session] = None,
 ) -> Tuple[bool, Optional[str]]:
     smtp = get_effective_smtp(session)
     app_title = smtp.effective_from_name
     subject = f"Password reset link for {app_title}"
+    intro = (
+        f"Someone requested a one-time password reset link for your {app_title} account:"
+        if self_service
+        else f"An administrator generated a one-time password reset link for your {app_title} account:"
+    )
     body = (
         f"Hi {display_name},\n\n"
-        f"An administrator generated a one-time password reset link for your {app_title} account:\n\n"
+        f"{intro}\n\n"
         f"{reset_url}\n\n"
         f"This link expires on {_format_expiry(expires_at)}.\n"
         f"If you did not expect this email, you can safely ignore it.\n"

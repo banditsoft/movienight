@@ -165,3 +165,37 @@ def test_smtp_ssl_and_graceful_invite_failure(client: TestClient, admin_user):
         test_resp = client.post("/api/admin/email/test", headers=headers)
         assert test_resp.status_code == 502
         assert "Connection refused" in test_resp.json()["detail"]
+
+
+def test_forgot_password_flow_and_public_config_flag(client: TestClient, session: Session, admin_user):
+    member_user = _create_member(session)
+
+    # Disabled by default when SMTP is unconfigured
+    cfg_off = client.get("/api/config")
+    assert cfg_off.status_code == 200
+    assert cfg_off.json()["email_enabled"] is False
+    assert client.post("/api/auth/forgot-password", json={"email": member_user.email}).status_code == 400
+
+    # Enable SMTP via Admin Settings
+    headers = login_headers(client, "admin@movienight.local", "adminpass123")
+    _configure_smtp(client, headers)
+
+    cfg_on = client.get("/api/config")
+    assert cfg_on.status_code == 200
+    assert cfg_on.json()["email_enabled"] is True
+
+    mock_server = MagicMock()
+    mock_smtp_cls = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = mock_server
+
+    with patch("app.services.email.smtplib.SMTP", mock_smtp_cls):
+        unknown_resp = client.post("/api/auth/forgot-password", json={"email": "nobody@example.com"})
+        known_resp = client.post("/api/auth/forgot-password", json={"email": member_user.email})
+
+    assert unknown_resp.status_code == 200
+    assert known_resp.status_code == 200
+    # Identical generic message prevents email enumeration
+    assert unknown_resp.json()["message"] == known_resp.json()["message"]
+    # Email is only sent for the real active account
+    assert mock_server.send_message.call_count == 1
+

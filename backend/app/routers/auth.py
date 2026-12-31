@@ -1,8 +1,13 @@
 """Authentication endpoints: login, invite-based register, me, heartbeat."""
+from datetime import timedelta
+import secrets
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.security import (
     create_access_token,
@@ -12,6 +17,7 @@ from app.core.security import (
 )
 from app.models import Invite, PasswordResetToken, User, UserSettings, utcnow
 from app.schemas import (
+    ForgotPasswordRequest,
     LoginRequest,
     PasswordResetConfirmRequest,
     PasswordResetValidationOut,
@@ -20,6 +26,8 @@ from app.schemas import (
     TokenResponse,
     UserOut,
 )
+from app.services.email import send_password_reset_email
+from app.services.runtime_settings import get_effective_smtp
 from app.services.backup import (
     MAX_BACKUP_BYTES,
     BackupValidationError,
@@ -280,6 +288,56 @@ def confirm_password_reset(payload: PasswordResetConfirmRequest, session: Sessio
 
     token = create_access_token(user.id)  # type: ignore[arg-type]
     return TokenResponse(access_token=token, user=_user_out(user))
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, session: Session = Depends(get_session)):
+    """Send a self-service 1-hour password reset email when SMTP is configured.
+
+    Always returns the same generic message to prevent email enumeration.
+    """
+    if not get_effective_smtp(session).configured:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email password reset is not enabled on this server.",
+        )
+
+    generic_msg = "If an account exists for that email, a password reset link has been sent."
+    email = payload.email.strip().lower()
+    user = session.exec(select(User).where(User.email == email)).first()
+    if not user or not user.is_active or user.id is None:
+        return {"message": generic_msg}
+
+    session.exec(
+        delete(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),  # type: ignore[union-attr]
+        )
+    )
+    now = utcnow()
+    token = secrets.token_urlsafe(32)
+    expires_at = now + timedelta(hours=1)
+    session.add(
+        PasswordResetToken(
+            token=token,
+            user_id=user.id,
+            expires_at=expires_at,
+            created_at=now,
+        )
+    )
+    session.commit()
+
+    base = get_settings().app_base_url.rstrip("/")
+    reset_url = f"{base}/reset-password?token={token}"
+    send_password_reset_email(
+        to_email=user.email,
+        display_name=user.display_name,
+        reset_url=reset_url,
+        expires_at=expires_at,
+        self_service=True,
+        session=session,
+    )
+    return {"message": generic_msg}
 
 
 @router.post("/logout")

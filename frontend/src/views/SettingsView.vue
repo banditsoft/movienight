@@ -68,7 +68,7 @@
 
       <div>
         <div class="text-xs font-medium text-slate-300 mb-2">Accent Color</div>
-        <div class="flex flex-wrap gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
           <button
             v-for="opt in ACCENT_OPTIONS"
             :key="opt.id"
@@ -80,6 +80,50 @@
             :aria-label="`${opt.label} accent theme`"
             @click="themeStore.setAccent(opt.id)"
           />
+          <button
+            type="button"
+            class="h-8 w-8 rounded-full border-2 flex items-center justify-center transition-transform hover:scale-110"
+            :class="themeStore.accent === 'custom' ? 'border-slate-100 ring-2 ring-brand-500/40 scale-110' : 'border-navy-600 border-dashed'"
+            :style="{ backgroundColor: themeStore.customAccent }"
+            title="Custom"
+            aria-label="Custom accent theme"
+            @click="themeStore.setAccent('custom')"
+          >
+            <Pipette class="h-3.5 w-3.5 text-white drop-shadow" />
+          </button>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2.5">
+          <label
+            for="custom-accent-picker"
+            class="text-xs text-slate-400"
+          >
+            Custom
+          </label>
+          <input
+            id="custom-accent-picker"
+            type="color"
+            :value="themeStore.customAccent"
+            aria-label="Pick a custom accent color"
+            class="h-9 w-11 cursor-pointer rounded-lg border border-navy-700 bg-navy-900 p-1"
+            @input="onCustomAccentPick"
+          />
+          <input
+            id="custom-accent-hex"
+            v-model="customHexInput"
+            type="text"
+            maxlength="7"
+            placeholder="#3b82f6"
+            aria-label="Custom accent hex color code"
+            spellcheck="false"
+            class="w-28 rounded-xl bg-navy-900 border px-3 py-1.5 font-mono text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            :class="customHexInvalid ? 'border-rose-500' : 'border-navy-700'"
+            @input="onCustomHexInput"
+            @blur="onCustomHexBlur"
+          />
+          <span v-if="customHexInvalid" class="text-[11px] text-rose-400">
+            Use a hex code like #3b82f6
+          </span>
         </div>
       </div>
 
@@ -827,14 +871,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { AlertTriangle, Download, Mail, Monitor, Moon, Sun, Trash2, Upload } from 'lucide-vue-next'
+import { AlertTriangle, Download, Mail, Monitor, Moon, Pipette, Sun, Trash2, Upload } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigStore } from '@/stores/config'
 import { useMembersStore } from '@/stores/members'
 import { PAGE_SIZE_OPTIONS, useMoviesStore } from '@/stores/movies'
-import { ACCENT_OPTIONS, useThemeStore, type ThemeMode } from '@/stores/theme'
+import { ACCENT_OPTIONS, normalizeHexColor, useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
 import type { AdminSettingsResponse, PickerSettingsResponse, PushStatusResponse, User, UserSettings } from '@/types'
 import { AVATAR_COLORS } from '@/utils/avatar'
@@ -852,6 +896,43 @@ const membersStore = useMembersStore()
 const moviesStore = useMoviesStore()
 const themeStore = useThemeStore()
 const toast = useToastStore()
+
+const customHexInput = ref(themeStore.customAccent)
+const customHexInvalid = ref(false)
+
+function onCustomAccentPick(event: Event) {
+  const target = event.target as HTMLInputElement
+  customHexInput.value = target.value
+  customHexInvalid.value = false
+  themeStore.setCustomAccent(target.value)
+}
+
+function onCustomHexInput() {
+  const raw = customHexInput.value.trim()
+  if (!raw) {
+    customHexInvalid.value = false
+    return
+  }
+  const normalized = normalizeHexColor(raw)
+  if (normalized) {
+    customHexInvalid.value = false
+    themeStore.setCustomAccent(normalized)
+  } else {
+    customHexInvalid.value = true
+  }
+}
+
+function onCustomHexBlur() {
+  const normalized = normalizeHexColor(customHexInput.value)
+  if (normalized) {
+    customHexInput.value = normalized
+    customHexInvalid.value = false
+    themeStore.setCustomAccent(normalized)
+  } else {
+    customHexInput.value = themeStore.customAccent
+    customHexInvalid.value = false
+  }
+}
 
 const activeTab = ref<'account' | 'admin'>('account')
 

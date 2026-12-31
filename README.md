@@ -74,7 +74,7 @@ cd frontend && npm run typecheck && npm run build
 
 ## Notes
 
-- Port `3001` is mapped by default (`${PORT:-3001}:8000`) because port `3000` is reserved on the host. When placing behind a reverse proxy (e.g., Nginx Proxy Manager), point it to `http://<server-ip>:<PORT>`.
+- Port `3001` is mapped by default (`${PORT:-3001}:8000`) because port `3000` is reserved on the host. When placing behind a reverse proxy (e.g., Nginx Proxy Manager), point it to `http://<server-ip>:<PORT>` from the host, or `http://movienight:8000` if connecting internally over a shared Docker network.
 - Database data is stored in the Docker named volume `movienight_db_data` (not inside the repo).
 - FastAPI serves both `/api/*` and the compiled Vue SPA from the single `movienight` container, with basic security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and in-memory rate limiting (20 req / 60s per IP on login, register, setup, password reset, and invite validation).
 - Stage 6–7 items (optional email notification delivery, PWA offline caching) are deferred; see `REQUIREMENTS.md` for details.

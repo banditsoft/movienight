@@ -1,16 +1,32 @@
 """Members, profile activity, account updates, and settings endpoints."""
 from collections import Counter
 from datetime import timedelta
+import json
 import secrets
 from typing import Dict, List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, delete, select
 
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.security import get_current_user, hash_password, require_admin, verify_password
-from app.models import Movie, PasswordResetToken, Rating, Review, SkipLog, User, UserSettings, WatchStatus, utcnow
+from app.models import (
+    Invite,
+    Movie,
+    Notification,
+    PasswordResetToken,
+    PickerNomination,
+    PickerRound,
+    PushSubscription,
+    Rating,
+    Review,
+    SkipLog,
+    User,
+    UserSettings,
+    WatchStatus,
+    utcnow,
+)
 from app.schemas import (
     ActivityMovieRef,
     ActivityRatingItem,
@@ -269,6 +285,73 @@ def set_member_status(
         last_seen_at=target.last_seen_at,
         created_at=target.created_at,
     )
+
+
+@router.delete("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_member(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    target = session.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Member not found")
+    if target.id == admin.id:
+        raise HTTPException(status_code=400, detail="You cannot delete your own account")
+
+    # Remove user-owned activity & personal records
+    for model in (
+        WatchStatus,
+        Rating,
+        Review,
+        SkipLog,
+        UserSettings,
+        PasswordResetToken,
+        Notification,
+        PushSubscription,
+        PickerNomination,
+    ):
+        session.exec(delete(model).where(model.user_id == user_id))
+
+    # Nullify remaining references so placeholders render as "Deleted User"
+    for movie in session.exec(select(Movie).where(Movie.added_by_user_id == user_id)).all():
+        movie.added_by_user_id = None
+        session.add(movie)
+
+    for invite in session.exec(select(Invite).where(Invite.invited_by_user_id == user_id)).all():
+        invite.invited_by_user_id = None
+        session.add(invite)
+    for invite in session.exec(select(Invite).where(Invite.used_by_user_id == user_id)).all():
+        invite.used_by_user_id = None
+        session.add(invite)
+
+    for notif in session.exec(select(Notification).where(Notification.actor_user_id == user_id)).all():
+        notif.actor_user_id = None
+        session.add(notif)
+
+    for rnd in session.exec(select(PickerRound)).all():
+        dirty = False
+        if rnd.created_by_user_id == user_id:
+            rnd.created_by_user_id = None
+            dirty = True
+        if rnd.winner_nominated_by_user_id == user_id:
+            rnd.winner_nominated_by_user_id = None
+            dirty = True
+        if rnd.participants_json:
+            try:
+                participants = json.loads(rnd.participants_json)
+                if isinstance(participants, list):
+                    filtered = [p for p in participants if not (isinstance(p, dict) and p.get("user_id") == user_id)]
+                    if len(filtered) != len(participants):
+                        rnd.participants_json = json.dumps(filtered)
+                        dirty = True
+            except (json.JSONDecodeError, TypeError):
+                pass
+        if dirty:
+            session.add(rnd)
+
+    session.delete(target)
+    session.commit()
 
 
 @router.put("/members/{user_id}/role", response_model=UserOut)

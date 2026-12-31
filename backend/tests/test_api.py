@@ -599,3 +599,56 @@ def test_admin_edit_member(client: TestClient, admin_user: User):
     body = updated.json()
     assert body["display_name"] == "Samantha"
     assert body["email"] == "samantha@example.com"
+
+
+def test_admin_delete_member(client: TestClient, admin_user: User):
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    temp_data = _create_member(client, alex, "temp@example.com", "Temp Tester")
+    temp_id = temp_data["user"]["id"]
+    temp = temp_data["headers"]
+
+    # Non-admin cannot delete members; admin cannot delete self
+    assert client.delete(f"/api/members/{admin_user.id}", headers=temp).status_code == 403
+    assert client.delete(f"/api/members/{admin_user.id}", headers=alex).status_code == 400
+
+    # Temp user creates a movie, watches it, rates it, reviews it, and skips it
+    movie = client.post("/api/movies", json={"title": "Temp Movie", "release_year": 2024}, headers=temp)
+    assert movie.status_code == 201
+    movie_id = movie.json()["id"]
+
+    assert client.post(f"/api/movies/{movie_id}/watch", json={"watched": True}, headers=temp).status_code == 200
+    assert client.put(f"/api/movies/{movie_id}/ratings", json={"rating_value": 8}, headers=temp).status_code == 200
+    assert client.post(f"/api/movies/{movie_id}/reviews", json={"review_text": "Test review"}, headers=temp).status_code == 201
+    assert client.post(f"/api/movies/{movie_id}/skips", json={"reason": "Test skip"}, headers=temp).status_code == 200
+
+    # Admin deletes the temp user
+    deleted = client.delete(f"/api/members/{temp_id}", headers=alex)
+    assert deleted.status_code == 204
+
+    # User is gone from members list and cannot log in
+    members = client.get("/api/members", headers=alex).json()
+    assert all(m["id"] != temp_id for m in members)
+    assert client.get(f"/api/members/{temp_id}", headers=alex).status_code == 404
+    assert client.post("/api/auth/login", json={"email": "temp@example.com", "password": "memberpass123"}).status_code in (401, 403)
+
+    # Movie still exists with "Deleted User" placeholder and none of the user's activity
+    detail = client.get(f"/api/movies/{movie_id}", headers=alex).json()
+    assert detail["added_by"]["display_name"] == "Deleted User"
+    assert detail["added_by"]["id"] == 0
+    assert detail["watched_by"] == []
+    assert detail["rating_count"] == 0
+    assert detail["review_count"] == 0
+    assert detail["skip_count"] == 0
+    assert client.get(f"/api/movies/{movie_id}/ratings", headers=alex).json()["ratings"] == []
+    assert client.get(f"/api/movies/{movie_id}/reviews", headers=alex).json() == []
+    assert client.get(f"/api/movies/{movie_id}/skips", headers=alex).json() == []
+
+    # Invites created for the deleted user remain attributed to the admin who invited them
+    invites = client.get("/api/invites", headers=alex).json()
+    temp_invite = next((i for i in invites if i.get("email") == "temp@example.com"), None)
+    assert temp_invite is not None
+    assert temp_invite["invited_by"]["display_name"] == "Alex"
+
+    # Search by "deleted user" finds the movie
+    search = client.get("/api/movies?search=deleted%20user", headers=alex).json()
+    assert any(m["id"] == movie_id for m in search["items"])

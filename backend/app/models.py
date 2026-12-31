@@ -44,7 +44,7 @@ class Invite(SQLModel, table=True):
     token: str = Field(unique=True, index=True, max_length=128)
     display_name: str = Field(default="", max_length=100)
     email: Optional[str] = Field(default=None, index=True, max_length=255)
-    invited_by_user_id: int = Field(foreign_key="users.id", index=True)
+    invited_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     expires_at: datetime
     used_at: Optional[datetime] = Field(default=None)
     used_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
@@ -67,7 +67,7 @@ class Movie(SQLModel, table=True):
     tmdb_id: Optional[int] = Field(default=None, unique=True, index=True)
     imdb_id: Optional[str] = Field(default=None, unique=True, max_length=20)
     tmdb_rating: Optional[float] = Field(default=None)
-    added_by_user_id: int = Field(foreign_key="users.id", index=True)
+    added_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     created_at: datetime = Field(default_factory=utcnow, index=True)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -196,7 +196,7 @@ class PickerRound(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     status: str = Field(default="open", index=True, max_length=20)  # open | spinning | completed
-    created_by_user_id: int = Field(foreign_key="users.id", index=True)
+    created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     max_nominations: int = Field(default=1, ge=1, le=5)
     participants_json: str = Field(default="[]")  # JSON list of {"user_id": int, "ready": bool}
     winner_movie_id: Optional[int] = Field(default=None, foreign_key="movies.id", index=True)

@@ -34,7 +34,7 @@ from app.schemas import (
     WatchToggleRequest,
     WatchToggleResponse,
 )
-from app.services.helpers import dump_genres, extract_year, parse_genres, user_to_brief
+from app.services.helpers import deleted_user_brief, dump_genres, extract_year, parse_genres, user_to_brief
 from app.services.notifications import notify_new_movie
 from app.services.runtime_settings import is_tmdb_configured
 from app.services.tmdb import TMDBError, get_tmdb_movie_details, search_tmdb_movies
@@ -85,9 +85,8 @@ def _build_movie_summaries(
     summaries: List[MovieSummary] = []
     for movie in movies:
         mid = movie.id  # type: ignore[assignment]
-        added_user = user_map.get(movie.added_by_user_id)
-        if not added_user:
-            continue
+        added_user = user_map.get(movie.added_by_user_id) if movie.added_by_user_id is not None else None
+        added_by = user_to_brief(added_user) if added_user else deleted_user_brief()
 
         watcher_ids = watch_map.get(mid, [])
         watched_by = [
@@ -117,7 +116,7 @@ def _build_movie_summaries(
                 tmdb_id=movie.tmdb_id,
                 imdb_id=movie.imdb_id,
                 tmdb_rating=movie.tmdb_rating,
-                added_by=user_to_brief(added_user),
+                added_by=added_by,
                 watched_by=watched_by,
                 my_watched=current_user.id in watcher_ids,
                 my_rating=my_rating_obj.rating_value if my_rating_obj else None,
@@ -265,7 +264,7 @@ def list_movies(
             or (m.original_title and needle in m.original_title.lower())
             or (m.genres and needle in m.genres.lower())
             or (m.release_year and needle in str(m.release_year))
-            or needle in user_names.get(m.added_by_user_id, "")
+            or needle in (user_names.get(m.added_by_user_id, "deleted user") if m.added_by_user_id is not None else "deleted user")
         ]
 
     if status_filter == "watched":

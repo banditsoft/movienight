@@ -12,13 +12,13 @@ from app.core.security import require_admin
 from app.models import Invite, User, utcnow
 from app.schemas import InviteCreate, InviteOut, InviteValidationOut
 from app.services.email import send_invite_email
-from app.services.helpers import user_to_brief
+from app.services.helpers import deleted_user_brief, user_to_brief
 from app.services.runtime_settings import get_effective_smtp
 
 router = APIRouter(prefix="/invites", tags=["Invites"])
 
 
-def _invite_out(invite: Invite, inviter: User, *, email_sent: bool = False) -> InviteOut:
+def _invite_out(invite: Invite, inviter: User | None, *, email_sent: bool = False) -> InviteOut:
     settings = get_settings()
     now = utcnow()
     base = settings.app_base_url.rstrip("/")
@@ -28,7 +28,7 @@ def _invite_out(invite: Invite, inviter: User, *, email_sent: bool = False) -> I
         display_name=invite.display_name,
         email=invite.email,
         invite_url=f"{base}/register?token={invite.token}",
-        invited_by=user_to_brief(inviter),
+        invited_by=user_to_brief(inviter) if inviter else deleted_user_brief(),
         expires_at=invite.expires_at,
         used_at=invite.used_at,
         is_expired=invite.used_at is None and invite.expires_at < now,
@@ -63,10 +63,15 @@ def list_invites(
     invites = session.exec(select(Invite).order_by(Invite.created_at.desc())).all()
     if not invites:
         return []
-    inviter_ids = {inv.invited_by_user_id for inv in invites}
-    users = session.exec(select(User).where(User.id.in_(inviter_ids))).all()  # type: ignore[attr-defined]
-    user_map = {u.id: u for u in users}
-    return [_invite_out(inv, user_map[inv.invited_by_user_id]) for inv in invites if inv.invited_by_user_id in user_map]
+    inviter_ids = {inv.invited_by_user_id for inv in invites if inv.invited_by_user_id is not None}
+    user_map = {}
+    if inviter_ids:
+        users = session.exec(select(User).where(User.id.in_(inviter_ids))).all()  # type: ignore[attr-defined]
+        user_map = {u.id: u for u in users}
+    return [
+        _invite_out(inv, user_map.get(inv.invited_by_user_id) if inv.invited_by_user_id is not None else None)
+        for inv in invites
+    ]
 
 
 @router.post("", response_model=InviteOut, status_code=status.HTTP_201_CREATED)

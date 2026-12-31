@@ -42,6 +42,16 @@ def user_to_brief(user: User) -> UserBrief:
     )
 
 
+def deleted_user_brief() -> UserBrief:
+    return UserBrief(
+        id=0,
+        display_name="Deleted User",
+        avatar_color="#64748b",
+        is_admin=False,
+        is_online=False,
+    )
+
+
 def parse_genres(genres_json: Optional[str]) -> List[str]:
     if not genres_json:
         return []

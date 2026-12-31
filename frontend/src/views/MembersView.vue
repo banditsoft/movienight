@@ -71,7 +71,7 @@
       <div>
         <h2 class="text-xl font-bold text-white">Manage Members</h2>
         <p class="text-xs text-slate-400 mt-0.5">
-          Enable or disable member accounts, manage admin access, and generate password reset links.
+          Enable, disable, or permanently delete member accounts, manage admin access, and generate password reset links.
         </p>
       </div>
 
@@ -152,12 +152,21 @@
                 <button
                   v-if="member.id !== auth.user?.id"
                   type="button"
-                  :disabled="togglingMemberId === member.id"
+                  :disabled="togglingMemberId === member.id || deletingMemberId === member.id"
                   class="text-xs font-medium hover:underline disabled:opacity-50"
                   :class="member.is_active ? 'text-rose-400' : 'text-emerald-400'"
                   @click="toggleMemberStatus(member)"
                 >
                   {{ member.is_active ? 'Disable' : 'Enable' }}
+                </button>
+                <button
+                  v-if="member.id !== auth.user?.id"
+                  type="button"
+                  :disabled="deletingMemberId === member.id || togglingMemberId === member.id"
+                  class="text-xs font-medium text-red-400 hover:text-red-300 hover:underline disabled:opacity-50"
+                  @click="deleteMember(member)"
+                >
+                  {{ deletingMemberId === member.id ? 'Deleting...' : 'Delete' }}
                 </button>
                 <span v-else class="text-xs text-slate-500">(you)</span>
               </td>
@@ -381,6 +390,7 @@ const inviteDisplayName = ref('')
 const inviteEmail = ref('')
 const creatingInvite = ref(false)
 const togglingMemberId = ref<number | null>(null)
+const deletingMemberId = ref<number | null>(null)
 const togglingRoleMemberId = ref<number | null>(null)
 const resettingMemberId = ref<number | null>(null)
 const resetLinkModal = ref<{ memberName: string; url: string; expiresAt: string } | null>(null)
@@ -456,6 +466,26 @@ async function toggleMemberStatus(member: Member) {
     toast.error(extractApiError(err, `Failed to ${action.toLowerCase()} member`))
   } finally {
     togglingMemberId.value = null
+  }
+}
+
+async function deleteMember(member: Member) {
+  const confirmed = window.confirm(
+    `Permanently delete "${member.display_name}"? Their ratings, reviews, watched statuses, skips, and notifications will be removed, and any movies or invites they created will show "Deleted User". This cannot be undone.`
+  )
+  if (!confirmed) {
+    return
+  }
+  deletingMemberId.value = member.id
+  try {
+    await api.delete(`/members/${member.id}`)
+    membersStore.members = membersStore.members.filter((m) => m.id !== member.id)
+    await loadInvites()
+    toast.success(`Deleted "${member.display_name}"`)
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to delete member'))
+  } finally {
+    deletingMemberId.value = null
   }
 }
 

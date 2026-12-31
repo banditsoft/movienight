@@ -23,7 +23,7 @@ from app.schemas import (
     PickerSettingsUpdate,
     PickerStateResponse,
 )
-from app.services.helpers import is_user_online, user_to_brief
+from app.services.helpers import deleted_user_brief, is_user_online, user_to_brief
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +155,9 @@ def _serialize_round(session: Session, rnd: PickerRound) -> PickerRoundOut:
         .order_by(PickerNomination.created_at, PickerNomination.id)
     ).all()
 
-    user_ids: Set[int] = {rnd.created_by_user_id}
+    user_ids: Set[int] = set()
+    if rnd.created_by_user_id is not None:
+        user_ids.add(rnd.created_by_user_id)
     user_ids.update(p["user_id"] for p in raw_participants)
     user_ids.update(n.user_id for n in nominations)
     if rnd.winner_nominated_by_user_id is not None:
@@ -207,8 +209,8 @@ def _serialize_round(session: Session, rnd: PickerRound) -> PickerRoundOut:
             )
         )
 
-    creator = users_map.get(rnd.created_by_user_id)
-    if not creator:
+    creator = users_map.get(rnd.created_by_user_id) if rnd.created_by_user_id is not None else None
+    if not creator and rnd.created_by_user_id is not None:
         creator = session.get(User, rnd.created_by_user_id)
     winner_movie = movies_map.get(rnd.winner_movie_id) if rnd.winner_movie_id else None
     winner_nom_user = users_map.get(rnd.winner_nominated_by_user_id) if rnd.winner_nominated_by_user_id else None
@@ -216,7 +218,7 @@ def _serialize_round(session: Session, rnd: PickerRound) -> PickerRoundOut:
     return PickerRoundOut(
         id=rnd.id,  # type: ignore[arg-type]
         status=rnd.status,
-        created_by=user_to_brief(creator),  # type: ignore[arg-type]
+        created_by=user_to_brief(creator) if creator else deleted_user_brief(),
         max_nominations=rnd.max_nominations,
         participants=participant_outs,
         nominations=nom_outs,

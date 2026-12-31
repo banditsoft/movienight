@@ -183,12 +183,12 @@ def test_movies_export_and_import_preserves_members_reviews_and_skips_duplicates
     )
     assert rating.status_code == 200, rating.text
 
-    review = client.put(
+    review = client.post(
         f"/api/movies/{m1_id}/reviews",
         json={"review_text": "Stunning cinematography."},
         headers=member["headers"],
     )
-    assert review.status_code == 200, review.text
+    assert review.status_code == 201, review.text
 
     # Export movie list and verify it contains only portable movie fields.
     export_resp = client.get("/api/admin/backup/movies/export", headers=admin_headers)

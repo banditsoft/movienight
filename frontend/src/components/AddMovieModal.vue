@@ -293,7 +293,6 @@ async function importMovie(tmdbId: number) {
     if (match) match.already_added = true
     toast.success(`Added "${created.title}" to the shared list`)
     emit('added', created.id)
-    emit('close')
   } catch (err) {
     toast.error(extractApiError(err, 'Could not add movie'))
   } finally {

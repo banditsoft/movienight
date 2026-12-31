@@ -518,24 +518,12 @@
     <section
       class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4"
     >
-      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-bold text-white">Email / SMTP</h2>
-          <p class="text-xs text-slate-400 mt-0.5">
-            Optional. Requires an accessible SMTP mail relay (local host/LAN MTA or external provider).
-            Leave Host blank to disable email; the app works fully with copyable invite and password reset links.
-          </p>
-        </div>
-        <button
-          v-if="adminMeta.smtp_configured"
-          type="button"
-          :disabled="sendingTestEmail"
-          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-navy-700 hover:bg-navy-600 text-white text-sm font-semibold disabled:opacity-50 shrink-0"
-          @click="sendTestEmail"
-        >
-          <Mail class="h-4 w-4" />
-          {{ sendingTestEmail ? 'Sending...' : 'Send Test Email' }}
-        </button>
+      <div>
+        <h2 class="text-lg font-bold text-white">Email / SMTP</h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Optional. Requires an accessible SMTP mail relay (local host/LAN MTA or external provider).
+          Leave Host blank to disable email; the app works fully with copyable invite and password reset links.
+        </p>
       </div>
 
       <form class="space-y-4" @submit.prevent="saveSmtpSettings">
@@ -643,8 +631,18 @@
           >
             {{ savingSmtp ? 'Saving...' : 'Save SMTP Settings' }}
           </button>
+          <button
+            type="button"
+            :disabled="sendingTestEmail || !adminMeta.smtp_configured"
+            :title="adminMeta.smtp_configured ? 'Send a test email to your account address' : 'Save SMTP Host and From Email first'"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-600 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            @click="sendTestEmail"
+          >
+            <Mail class="h-4 w-4" />
+            {{ sendingTestEmail ? 'Sending...' : 'Send Test Email' }}
+          </button>
           <span class="text-xs text-slate-400">
-            Status: {{ adminMeta.smtp_configured ? 'Configured' : 'Disabled' }}
+            Status: {{ adminMeta.smtp_configured ? 'Configured' : 'Disabled — save host & from email to enable test' }}
           </span>
         </div>
       </form>

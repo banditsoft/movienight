@@ -23,9 +23,6 @@ services:
       - "${PORT:-3001}:8000"
     environment:
       DATABASE_URL: postgresql://movienight:${POSTGRES_PASSWORD:-movienight_dev_secret}@db:5432/movienight
-      SECRET_KEY: ${SECRET_KEY:-}
-      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3001}
     depends_on:
       db:

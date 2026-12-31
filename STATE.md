@@ -24,7 +24,7 @@
 - [x] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `beta` branch end-to-end
 - [x] Verified in-app and Web Push notifications end-to-end on mobile and desktop (with auto-generated VAPID keys)
 - [x] Optional SMTP relay support for invite links, 24h password reset links, and admin test email (configured in **Settings → Admin**, stdlib `smtplib`, `GET /api/admin/email/status`, `POST /api/admin/email/test`; requires an already-accessible mail relay and safely disables when host/from email is blank)
-- [x] Dedicated **Settings → Admin** tab with DB-backed runtime settings (Branding, SMTP, TMDB key, VAPID contact email, 30-day default session duration + **Log Out All Sessions**, Backup & Restore, Picker settings); `smtp_password` and `tmdb_api_key` masked in API/UI and excluded from JSON backups; minimal `.env` (`POSTGRES_DB`, `POSTGRES_USER`, `CORS_ORIGINS`, `ACCESS_TOKEN_EXPIRE_MINUTES`, and `DEBUG` removed)
+- [x] Dedicated **Settings → Admin** tab with DB-backed runtime settings (Branding, SMTP, TMDB key, VAPID contact email, 30-day default session duration + **Log Out All Sessions**, Backup & Restore, Picker settings); `smtp_password` and `tmdb_api_key` masked in API/UI and excluded from JSON backups; minimal 3-key `.env` (`POSTGRES_PASSWORD`, `APP_BASE_URL`, `PORT`)
 - [ ] Optional: email notification delivery for new movies/ratings/reviews (not yet implemented)
 
 #### Finalisation & Extras (Future)

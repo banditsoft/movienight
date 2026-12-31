@@ -347,7 +347,7 @@ Docker Compose deployment configuration:
 ### Environment Variables
 See `.env.example` for full documentation (infrastructure/bootstrap settings only):
 - **Required for production:** `POSTGRES_PASSWORD`, `APP_BASE_URL`
-- **Optional overrides (auto-generated in DB if blank):** `SECRET_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+- **Auto-generated in DB (no `.env` entry needed):** `SECRET_KEY` and VAPID keys (persisted in `app_secrets` and included in JSON backups)
 - **Optional:** `PORT` (default `3001`)
 - **Managed in-app under Settings → Admin (stored in PostgreSQL):** Branding (`sidebar_heading`, `movie_list_heading`, `sidebar_logo_url`), optional SMTP relay, TMDB API key, Web Push contact email (`vapid_subject`), session duration (default 30 days), and **Log Out All Sessions**. External credentials (`smtp_password`, `tmdb_api_key`) are masked in the UI/API and excluded from JSON backup exports.
 

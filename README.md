@@ -23,7 +23,6 @@ A self-hosted app for you and your friends to run a movie club together. Build a
    cp .env.example .env
    ```
    Edit `.env` before starting the stack:
-   - **`SECRET_KEY`** *(optional)* — leave blank to auto-generate and store in PostgreSQL automatically on first startup, or generate explicitly with `openssl rand -hex 32`.
    - **`POSTGRES_PASSWORD`** — generate with `openssl rand -hex 24`.
    - **`APP_BASE_URL`** — set to the URL where members access the app, used for invite and password reset links (for local testing: `http://localhost:3001`).
    - **`PORT`** *(optional, default `3001`)* — host port exposed by the `movienight` container.

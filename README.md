@@ -40,14 +40,14 @@ A self-hosted app for you and your friends to run a movie club together. Build a
    Open **http://localhost:3001** in your browser. When no accounts exist yet, the app automatically redirects to the **First-Run Setup** page to create the admin account and signs you straight in. The setup page permanently locks as soon as the first user is created.
 
 4. **Configure optional integrations (after first run):**
-   Open **Settings → Admin** to add your **TMDB API key** (for movie search and metadata import), and optionally set branding, an accessible **SMTP relay** (for emailing invites and password reset links), and your **VAPID contact email**.
+   Open **Settings → Admin** to add your **TMDB API key** (for movie search and metadata import), and optionally set branding, an accessible **SMTP relay** (for emailing invites and password reset links), your **VAPID contact email**, and session duration (**Log Out All Sessions**).
 
 5. **Invite club members:**
    Open **Members** and generate single-use invite links for friends.
 
 ## Backup & Restore
 
-> **Security note:** Backup files contain sensitive data including password hashes, invites, push subscriptions, and auto-generated server secrets (`SECRET_KEY` and VAPID keys). Store them in a secure location with restricted permissions.
+> **Security note:** Backup files contain sensitive data including password hashes, invites, push subscriptions, and auto-generated server secrets (`SECRET_KEY` and VAPID keys). External credentials (`smtp_password`, `tmdb_api_key`) are excluded from JSON exports. Store backups in a secure location with restricted permissions.
 
 ### In-App (Recommended)
 

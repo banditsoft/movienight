@@ -240,6 +240,8 @@ Backend RESTful API specifications:
 - `POST /api/notifications/push/subscribe`, `DELETE /api/notifications/push/subscribe`, `POST /api/notifications/push/test`
 - `GET /api/admin/backup/export` (admin only; downloads versioned JSON backup of all tables including `app_secrets`)
 - `POST /api/admin/backup/import` (admin only; validates and atomically restores JSON backup, 25 MB limit)
+- `GET /api/admin/settings`, `PUT /api/admin/settings` (admin only; branding, SMTP, TMDB key, VAPID contact email, session duration with masked secrets)
+- `POST /api/admin/sessions/logout-all` (admin only; revokes all existing JWTs via `tokens_valid_after`)
 - `GET /api/admin/email/status`, `POST /api/admin/email/test` (admin only; checks optional SMTP relay status and sends a test email)
 
 > Interactive OpenAPI docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) are enabled only when `DEBUG=true`.
@@ -259,7 +261,7 @@ Vue 3 frontend with PWA capabilities:
 - User profile and activity view
 - Member directory and admin invite manager
 - Notifications view (in-app feed, unread indicators, mark-all-read, clear-all) backed by service worker (`/sw.js`) for Web Push on mobile/PWA
-- Settings view (appearance, profile, password, notification preferences, per-device Web Push enable/disable/test, admin-only JSON backup & restore with security warning)
+- Settings view (**Account** tab: appearance, profile, password, notification preferences, per-device Web Push enable/disable/test; **Admin** tab: branding, SMTP, integrations, session duration + **Log Out All Sessions**, picker settings, JSON backup & restore with security warning)
 
 ### Responsive Design
 - Mobile-first approach

@@ -24,25 +24,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-movienight}:${POSTGRES_PASSWORD:-movienight_dev_secret}@db:5432/${POSTGRES_DB:-movienight}
       SECRET_KEY: ${SECRET_KEY:-}
-      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
-      TMDB_API_KEY: ${TMDB_API_KEY:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
-      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
-      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
-      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
-      CORS_ORIGINS: ${CORS_ORIGINS:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3001}
-      SIDEBAR_HEADING: ${SIDEBAR_HEADING:-Movie Night}
-      MOVIE_LIST_HEADING: ${MOVIE_LIST_HEADING:-Shared Movie List}
-      SIDEBAR_LOGO_URL: ${SIDEBAR_LOGO_URL:-}
-      DEBUG: ${DEBUG:-false}
     depends_on:
       db:
         condition: service_healthy

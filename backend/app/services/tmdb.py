@@ -3,8 +3,8 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-from app.core.config import get_settings
 from app.services.helpers import extract_year
+from app.services.runtime_settings import get_effective_tmdb_api_key, is_tmdb_configured
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
 TMDB_IMAGE_W500 = "https://image.tmdb.org/t/p/w500"
@@ -24,12 +24,11 @@ class TMDBError(Exception):
 
 
 async def search_tmdb_movies(query: str, limit: int = 12) -> List[Dict[str, Any]]:
-    settings = get_settings()
-    if not settings.tmdb_configured:
+    if not is_tmdb_configured():
         return []
 
     params = {
-        "api_key": settings.tmdb_api_key,
+        "api_key": get_effective_tmdb_api_key(),
         "query": query,
         "include_adult": "false",
         "language": "en-US",
@@ -60,12 +59,11 @@ async def search_tmdb_movies(query: str, limit: int = 12) -> List[Dict[str, Any]
 
 
 async def get_tmdb_movie_details(tmdb_id: int) -> Dict[str, Any]:
-    settings = get_settings()
-    if not settings.tmdb_configured:
+    if not is_tmdb_configured():
         raise TMDBError("TMDB API key is not configured")
 
     params = {
-        "api_key": settings.tmdb_api_key,
+        "api_key": get_effective_tmdb_api_key(),
         "language": "en-US",
     }
     try:

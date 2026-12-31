@@ -11,6 +11,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.models import User
+from app.services.runtime_settings import get_session_expire_days, get_tokens_valid_after
 from app.services.secrets import get_secret_key
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=True)
@@ -32,9 +33,9 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
 
 def create_access_token(user_id: int, expires_minutes: Optional[int] = None) -> str:
     settings = get_settings()
-    expire_delta = timedelta(
-        minutes=expires_minutes if expires_minutes is not None else settings.access_token_expire_minutes
-    )
+    if expires_minutes is None:
+        expires_minutes = get_session_expire_days() * 60 * 24
+    expire_delta = timedelta(minutes=expires_minutes)
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
@@ -44,15 +45,24 @@ def create_access_token(user_id: int, expires_minutes: Optional[int] = None) -> 
     return jwt.encode(payload, get_secret_key(), algorithm=settings.algorithm)
 
 
-def decode_access_token(token: str) -> Optional[int]:
+def decode_access_token_payload(token: str) -> Optional[dict]:
     settings = get_settings()
     try:
         payload = jwt.decode(token, get_secret_key(), algorithms=[settings.algorithm])
-        sub = payload.get("sub")
-        if sub is None:
+        if payload.get("sub") is None:
             return None
-        return int(sub)
+        return payload
     except (JWTError, ValueError, TypeError):
+        return None
+
+
+def decode_access_token(token: str) -> Optional[int]:
+    payload = decode_access_token_payload(token)
+    if payload is None:
+        return None
+    try:
+        return int(payload["sub"])
+    except (ValueError, TypeError):
         return None
 
 
@@ -65,8 +75,22 @@ def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    user_id = decode_access_token(token)
-    if user_id is None:
+    payload = decode_access_token_payload(token)
+    if payload is None:
+        raise credentials_exception
+
+    valid_after = get_tokens_valid_after(session)
+    if valid_after > 0:
+        try:
+            iat = int(payload.get("iat", 0))
+        except (ValueError, TypeError):
+            raise credentials_exception
+        if iat < valid_after:
+            raise credentials_exception
+
+    try:
+        user_id = int(payload["sub"])
+    except (ValueError, TypeError):
         raise credentials_exception
 
     user = session.get(User, user_id)

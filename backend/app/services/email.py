@@ -1,10 +1,10 @@
 """Optional SMTP email delivery service using Python stdlib smtplib.
 
 Works with both:
-- Unauthenticated local/LAN mail relays (e.g. port 25, SMTP_USE_TLS=false)
+- Unauthenticated local/LAN mail relays (e.g. port 25, TLS disabled)
 - Authenticated STARTTLS (port 587) or implicit SSL/TLS (port 465) relays
 
-When SMTP_HOST or SMTP_FROM_EMAIL is blank, all send helpers safely no-op.
+When SMTP host or from email is blank, all send helpers safely no-op.
 """
 from datetime import datetime
 from email.message import EmailMessage
@@ -14,7 +14,9 @@ import smtplib
 import ssl
 from typing import Optional, Tuple
 
-from app.core.config import get_settings
+from sqlmodel import Session
+
+from app.services.runtime_settings import get_effective_smtp
 
 logger = logging.getLogger(__name__)
 
@@ -23,22 +25,24 @@ def send_email(
     to_email: str,
     subject: str,
     body_text: str,
+    *,
+    session: Optional[Session] = None,
 ) -> Tuple[bool, Optional[str]]:
     """Send a plain-text email via the configured SMTP relay.
 
     Returns (True, None) on success or (False, error_message) on failure.
     """
-    settings = get_settings()
-    if not settings.smtp_configured:
+    smtp = get_effective_smtp(session)
+    if not smtp.configured:
         return False, "SMTP is not configured."
 
-    host = settings.smtp_host.strip()
-    port = settings.smtp_port
-    from_email = settings.smtp_from_email.strip()
-    from_name = settings.effective_smtp_from_name
-    username = (settings.smtp_username or "").strip()
-    password = settings.smtp_password or ""
-    timeout = max(1, int(settings.smtp_timeout_seconds or 10))
+    host = smtp.host
+    port = smtp.port
+    from_email = smtp.from_email
+    from_name = smtp.effective_from_name
+    username = smtp.username
+    password = smtp.password
+    timeout = smtp.timeout_seconds
 
     msg = EmailMessage()
     msg["From"] = formataddr((from_name, from_email))
@@ -47,7 +51,7 @@ def send_email(
     msg.set_content(body_text)
 
     try:
-        if settings.smtp_use_ssl:
+        if smtp.use_ssl:
             context = ssl.create_default_context()
             with smtplib.SMTP_SSL(host, port, timeout=timeout, context=context) as server:
                 if username:
@@ -56,7 +60,7 @@ def send_email(
         else:
             with smtplib.SMTP(host, port, timeout=timeout) as server:
                 server.ehlo()
-                if settings.smtp_use_tls:
+                if smtp.use_tls:
                     context = ssl.create_default_context()
                     server.starttls(context=context)
                     server.ehlo()
@@ -80,9 +84,11 @@ def send_invite_email(
     inviter_name: str,
     invite_url: str,
     expires_at: datetime,
+    *,
+    session: Optional[Session] = None,
 ) -> Tuple[bool, Optional[str]]:
-    settings = get_settings()
-    app_title = settings.effective_smtp_from_name
+    smtp = get_effective_smtp(session)
+    app_title = smtp.effective_from_name
     subject = f"You're invited to {app_title}"
     body = (
         f"Hi {display_name},\n\n"
@@ -91,7 +97,7 @@ def send_invite_email(
         f"{invite_url}\n\n"
         f"This link expires on {_format_expiry(expires_at)}.\n"
     )
-    return send_email(to_email, subject, body)
+    return send_email(to_email, subject, body, session=session)
 
 
 def send_password_reset_email(
@@ -99,9 +105,11 @@ def send_password_reset_email(
     display_name: str,
     reset_url: str,
     expires_at: datetime,
+    *,
+    session: Optional[Session] = None,
 ) -> Tuple[bool, Optional[str]]:
-    settings = get_settings()
-    app_title = settings.effective_smtp_from_name
+    smtp = get_effective_smtp(session)
+    app_title = smtp.effective_from_name
     subject = f"Password reset link for {app_title}"
     body = (
         f"Hi {display_name},\n\n"
@@ -110,19 +118,21 @@ def send_password_reset_email(
         f"This link expires on {_format_expiry(expires_at)}.\n"
         f"If you did not expect this email, you can safely ignore it.\n"
     )
-    return send_email(to_email, subject, body)
+    return send_email(to_email, subject, body, session=session)
 
 
 def send_test_email(
     to_email: str,
     display_name: str,
+    *,
+    session: Optional[Session] = None,
 ) -> Tuple[bool, Optional[str]]:
-    settings = get_settings()
-    app_title = settings.effective_smtp_from_name
+    smtp = get_effective_smtp(session)
+    app_title = smtp.effective_from_name
     subject = f"{app_title} — SMTP test email"
     body = (
         f"Hi {display_name},\n\n"
         f"This is a test email from {app_title}.\n"
-        f"Your SMTP relay ({settings.smtp_host.strip()}:{settings.smtp_port}) is configured and working.\n"
+        f"Your SMTP relay ({smtp.host}:{smtp.port}) is configured and working.\n"
     )
-    return send_email(to_email, subject, body)
+    return send_email(to_email, subject, body, session=session)

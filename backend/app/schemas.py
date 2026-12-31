@@ -431,6 +431,44 @@ class EmailStatusOut(BaseModel):
     use_ssl: bool = False
 
 
+class AdminSettingsOut(BaseModel):
+    sidebar_heading: str
+    movie_list_heading: str
+    sidebar_logo_url: str
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password_set: bool
+    smtp_from_email: str
+    smtp_from_name: str
+    smtp_use_tls: bool
+    smtp_use_ssl: bool
+    smtp_configured: bool
+    tmdb_api_key_set: bool
+    tmdb_configured: bool
+    vapid_subject: str
+    session_expire_days: int = 30
+
+
+class AdminSettingsUpdateRequest(BaseModel):
+    sidebar_heading: Optional[str] = Field(default=None, max_length=100)
+    movie_list_heading: Optional[str] = Field(default=None, max_length=100)
+    sidebar_logo_url: Optional[str] = Field(default=None, max_length=255)
+    smtp_host: Optional[str] = Field(default=None, max_length=255)
+    smtp_port: Optional[int] = Field(default=None, ge=1, le=65535)
+    smtp_username: Optional[str] = Field(default=None, max_length=255)
+    smtp_password: Optional[str] = Field(default=None, max_length=512)
+    clear_smtp_password: Optional[bool] = False
+    smtp_from_email: Optional[str] = Field(default=None, max_length=255)
+    smtp_from_name: Optional[str] = Field(default=None, max_length=100)
+    smtp_use_tls: Optional[bool] = None
+    smtp_use_ssl: Optional[bool] = None
+    tmdb_api_key: Optional[str] = Field(default=None, max_length=255)
+    clear_tmdb_api_key: Optional[bool] = False
+    vapid_subject: Optional[str] = Field(default=None, max_length=255)
+    session_expire_days: Optional[int] = None
+
+
 class PasswordResetValidationOut(BaseModel):
     valid: bool
     display_name: Optional[str] = None

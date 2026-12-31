@@ -13,6 +13,7 @@ from app.models import Invite, User, utcnow
 from app.schemas import InviteCreate, InviteOut, InviteValidationOut
 from app.services.email import send_invite_email
 from app.services.helpers import user_to_brief
+from app.services.runtime_settings import get_effective_smtp
 
 router = APIRouter(prefix="/invites", tags=["Invites"])
 
@@ -102,13 +103,14 @@ def create_invite(
     base = settings.app_base_url.rstrip("/")
     invite_url = f"{base}/register?token={invite.token}"
     email_sent = False
-    if invite.email and settings.smtp_configured:
+    if invite.email and get_effective_smtp(session).configured:
         email_sent, _ = send_invite_email(
             to_email=invite.email,
             display_name=invite.display_name,
             inviter_name=admin.display_name,
             invite_url=invite_url,
             expires_at=invite.expires_at,
+            session=session,
         )
 
     return _invite_out(invite, admin, email_sent=email_sent)

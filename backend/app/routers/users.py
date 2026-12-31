@@ -31,6 +31,7 @@ from app.schemas import (
 )
 from app.services.email import send_password_reset_email
 from app.services.helpers import is_user_online
+from app.services.runtime_settings import get_effective_smtp
 
 router = APIRouter(tags=["Members & Profile"])
 
@@ -335,12 +336,13 @@ def admin_create_password_reset_link(
     base = settings.app_base_url.rstrip("/")
     reset_url = f"{base}/reset-password?token={token}"
     email_sent = False
-    if target.email and settings.smtp_configured:
+    if target.email and get_effective_smtp(session).configured:
         email_sent, _ = send_password_reset_email(
             to_email=target.email,
             display_name=target.display_name,
             reset_url=reset_url,
             expires_at=expires_at,
+            session=session,
         )
 
     return PasswordResetLinkOut(

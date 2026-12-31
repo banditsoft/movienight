@@ -9,20 +9,22 @@ from sqlmodel import SQLModel, Session, create_engine
 
 # Set safe test defaults before importing app modules
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only")
-os.environ.setdefault("TMDB_API_KEY", "")
 
 from app.core.database import get_session
 from app.core.security import hash_password
 from app.main import _rate_limit_buckets, _rate_limit_lock, app
 from app.models import User, UserSettings
+from app.services.runtime_settings import reset_runtime_settings_cache
 
 
 @pytest.fixture(autouse=True)
 def reset_rate_limiter() -> Generator[None, None, None]:
-    """Keep tests isolated from the in-memory auth rate limiter across TestClient calls."""
+    """Keep tests isolated from the in-memory auth rate limiter and runtime settings cache."""
+    reset_runtime_settings_cache()
     with _rate_limit_lock:
         _rate_limit_buckets.clear()
     yield
+    reset_runtime_settings_cache()
     with _rate_limit_lock:
         _rate_limit_buckets.clear()
 

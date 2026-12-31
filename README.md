@@ -23,14 +23,10 @@ A self-hosted app for you and your friends to run a movie club together. Build a
    cp .env.example .env
    ```
    Edit `.env` before starting the stack:
-   - **`SECRET_KEY`** *(required when `DEBUG=false`, the default)* — generate with `openssl rand -hex 32`. The app refuses to start with a placeholder key unless `DEBUG=true`.
+   - **`SECRET_KEY`** *(optional)* — leave blank to auto-generate and store in PostgreSQL automatically on first startup, or generate explicitly with `openssl rand -hex 32`.
    - **`POSTGRES_PASSWORD`** — generate with `openssl rand -hex 24`.
-   - **`APP_BASE_URL`** and **`CORS_ORIGINS`** — set to the URL where members access the app (for local testing: `http://localhost:3001`).
-   - **`TMDB_API_KEY`** *(optional)* — enables TMDB movie search and import; leave blank for manual entry only.
-   - **`SMTP_*`** *(optional)* — points at an already-accessible SMTP mail relay (e.g. a local LAN/host relay on port `25` with `SMTP_USE_TLS=false`, or an external relay on `587`/`465`) to automatically email invite links and 24-hour password reset links. **Requires an accessible mail relay to work** — leave `SMTP_HOST` blank to run without email; copyable links, in-app notifications, and Web Push all work normally without it.
+   - **`APP_BASE_URL`** — set to the URL where members access the app, used for invite and password reset links (for local testing: `http://localhost:3001`).
    - **`PORT`** *(optional, default `3001`)* — host port exposed by the `movienight` container.
-   - **`SIDEBAR_HEADING`**, **`MOVIE_LIST_HEADING`**, **`SIDEBAR_LOGO_URL`** *(optional)* — customize branding on container restart (no rebuild needed).
-   - **`DEBUG`** *(optional, default `false`)* — set `true` only for local dev to enable `/api/docs`, `/api/redoc`, and `/api/openapi.json` and bypass the weak `SECRET_KEY` startup check.
 
 2. **Start the stack:**
    ```bash
@@ -39,12 +35,14 @@ A self-hosted app for you and your friends to run a movie club together. Build a
    Database migrations run automatically on startup. The default compose file pulls the prebuilt image from `ghcr.io/banditsoft/movienight:latest`.
    - **App:** http://localhost:3001 (or `http://localhost:<PORT>`)
    - **Health check:** http://localhost:3001/api/health
-   - **API Docs (only when `DEBUG=true`):** http://localhost:3001/api/docs
 
 3. **Create the initial admin account (first-run setup):**
    Open **http://localhost:3001** in your browser. When no accounts exist yet, the app automatically redirects to the **First-Run Setup** page to create the admin account and signs you straight in. The setup page permanently locks as soon as the first user is created.
 
-4. **Invite club members:**
+4. **Configure optional integrations (after first run):**
+   Open **Settings → Admin** to add your **TMDB API key** (for movie search and metadata import), and optionally set branding, an accessible **SMTP relay** (for emailing invites and password reset links), and your **VAPID contact email**.
+
+5. **Invite club members:**
    Open **Members** and generate single-use invite links for friends.
 
 ## Backup & Restore
@@ -53,7 +51,7 @@ A self-hosted app for you and your friends to run a movie club together. Build a
 
 ### In-App (Recommended)
 
-- **Export / Restore (existing instance):** Admins can download a versioned JSON backup or upload one to overwrite the database under **Settings → Backup & Restore**.
+- **Export / Restore (existing instance):** Admins can download a versioned JSON backup or upload one to overwrite the database under **Settings → Admin → Backup & Restore**.
 - **Disaster recovery (fresh instance):** On a brand-new database before creating any account, click **Restore from Backup (.json)** on the initial `/setup` screen.
 
 ### CLI Backup (JSON Format)

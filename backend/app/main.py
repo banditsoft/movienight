@@ -7,15 +7,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session
 
 from app.core.config import get_settings
-from app.core.database import get_engine
-from app.routers import auth, backup, email, invites, movies, notifications, picker, ratings, reviews, skips, users
+from app.core.database import get_engine, get_session
+from app.routers import admin_settings, auth, backup, email, invites, movies, notifications, picker, ratings, reviews, skips, users
+from app.services.runtime_settings import get_effective_branding, load_runtime_settings
 from app.services.secrets import init_app_secrets
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,7 @@ async def lifespan(_app: FastAPI):
     try:
         with Session(get_engine()) as session:
             init_app_secrets(session)
+            load_runtime_settings(session)
     except Exception as exc:
         logger.warning("Could not initialize persisted app secrets on startup: %s", exc)
     yield
@@ -81,15 +82,8 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     return response
 
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 API_PREFIX = "/api"
+app.include_router(admin_settings.router, prefix=API_PREFIX)
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(backup.router, prefix=API_PREFIX)
 app.include_router(email.router, prefix=API_PREFIX)
@@ -109,12 +103,8 @@ def health_check():
 
 
 @app.get("/api/config", tags=["Config"])
-def get_public_config():
-    return {
-        "sidebar_heading": settings.sidebar_heading,
-        "movie_list_heading": settings.movie_list_heading,
-        "sidebar_logo_url": settings.sidebar_logo_url,
-    }
+def get_public_config(session: Session = Depends(get_session)):
+    return get_effective_branding(session)
 
 
 # Serve built Vue frontend (present inside the consolidated Docker image)

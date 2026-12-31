@@ -230,6 +230,44 @@ export interface EmailStatusResponse {
   use_ssl: boolean
 }
 
+export interface AdminSettingsResponse {
+  sidebar_heading: string
+  movie_list_heading: string
+  sidebar_logo_url: string
+  smtp_host: string
+  smtp_port: number
+  smtp_username: string
+  smtp_password_set: boolean
+  smtp_from_email: string
+  smtp_from_name: string
+  smtp_use_tls: boolean
+  smtp_use_ssl: boolean
+  smtp_configured: boolean
+  tmdb_api_key_set: boolean
+  tmdb_configured: boolean
+  vapid_subject: string
+  session_expire_days: number
+}
+
+export interface AdminSettingsUpdate {
+  sidebar_heading?: string
+  movie_list_heading?: string
+  sidebar_logo_url?: string
+  smtp_host?: string
+  smtp_port?: number
+  smtp_username?: string
+  smtp_password?: string
+  clear_smtp_password?: boolean
+  smtp_from_email?: string
+  smtp_from_name?: string
+  smtp_use_tls?: boolean
+  smtp_use_ssl?: boolean
+  tmdb_api_key?: string
+  clear_tmdb_api_key?: boolean
+  vapid_subject?: string
+  session_expire_days?: number
+}
+
 export interface PickerParticipant {
   user: UserBrief
   ready: boolean

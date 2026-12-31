@@ -11,7 +11,7 @@
 ### Remaining To-Do
 
 #### Cleanup & Minor Polish
-- [ ] Verify full end-to-end flows on the public test server (including TMDB import if `TMDB_API_KEY` is set)
+- [ ] Verify full end-to-end flows on the public test server (including TMDB import if configured in **Settings → Admin**)
 - [x] Remove unused `frontend/src/stores/user.ts` and stale `frontend/src/README.md`
 - [x] Add UI for editing movie metadata (admin-only modal in `MovieDetailView.vue`; `PUT /api/movies/{id}` restricted to admins and supports clearing optional fields)
 - [x] Add basic admin user management (enable/disable user, promote/demote admin role, single-use 24h password reset links)
@@ -23,7 +23,8 @@
 - [x] Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`, Alembic `004_app_secrets`) when `.env` overrides are blank (lifespan startup hook uses `get_engine()`)
 - [x] Run backend `pytest` and frontend typecheck/build in Docker or dev environment to verify the `beta` branch end-to-end
 - [x] Verified in-app and Web Push notifications end-to-end on mobile and desktop (with auto-generated VAPID keys)
-- [x] Optional SMTP relay support for invite links, 24h password reset links, and admin test email (`SMTP_*` env vars, stdlib `smtplib`, `GET /api/admin/email/status`, `POST /api/admin/email/test`, Settings status card; requires an already-accessible mail relay and safely disables when `SMTP_HOST` is blank)
+- [x] Optional SMTP relay support for invite links, 24h password reset links, and admin test email (configured in **Settings → Admin**, stdlib `smtplib`, `GET /api/admin/email/status`, `POST /api/admin/email/test`; requires an already-accessible mail relay and safely disables when host/from email is blank)
+- [x] Dedicated **Settings → Admin** tab with DB-backed runtime settings (Branding, SMTP, TMDB key, VAPID contact email, 30-day default session duration + **Log Out All Sessions**, Backup & Restore, Picker settings); `smtp_password` and `tmdb_api_key` masked in API/UI and excluded from JSON backups; clean `.env` and removed `CORS_ORIGINS`
 - [ ] Optional: email notification delivery for new movies/ratings/reviews (not yet implemented)
 
 #### Finalisation & Extras (Future)

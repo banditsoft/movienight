@@ -5,8 +5,8 @@ from typing import Iterable, List, Optional
 
 from sqlmodel import Session, select
 
-from app.core.config import get_settings
 from app.models import Movie, Notification, PushSubscription, Rating, User, UserSettings, utcnow
+from app.services.runtime_settings import get_effective_vapid_subject
 from app.services.secrets import get_or_create_vapid_keys
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,6 @@ def send_web_push_to_users(
     Silently skips when VAPID keys or `pywebpush` are not configured, and prunes
     expired (404 / 410) subscriptions automatically.
     """
-    settings = get_settings()
     _pub_key, priv_key = get_or_create_vapid_keys(session)
     if not priv_key:
         return 0
@@ -84,7 +83,7 @@ def send_web_push_to_users(
         "url": url,
         "tag": tag,
     })
-    vapid_claims = {"sub": settings.effective_vapid_subject}
+    vapid_claims = {"sub": get_effective_vapid_subject(session)}
     sent = 0
     stale_subs: List[PushSubscription] = []
 

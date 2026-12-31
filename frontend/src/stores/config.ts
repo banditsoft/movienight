@@ -14,13 +14,23 @@ export const useConfigStore = defineStore('config', () => {
   const sidebarLogoUrl = ref('')
   const loaded = ref(false)
 
-  async function fetchConfig() {
-    if (loaded.value) return
+  function applyConfig(data: Partial<PublicConfig>) {
+    if (data.sidebar_heading !== undefined) {
+      sidebarHeading.value = data.sidebar_heading.trim() || 'Movie Night'
+    }
+    if (data.movie_list_heading !== undefined) {
+      movieListHeading.value = data.movie_list_heading.trim() || 'Shared Movie List'
+    }
+    if (data.sidebar_logo_url !== undefined) {
+      sidebarLogoUrl.value = data.sidebar_logo_url.trim()
+    }
+  }
+
+  async function fetchConfig(force = false) {
+    if (loaded.value && !force) return
     try {
       const { data } = await api.get<PublicConfig>('/config')
-      if (data.sidebar_heading) sidebarHeading.value = data.sidebar_heading
-      if (data.movie_list_heading) movieListHeading.value = data.movie_list_heading
-      if (data.sidebar_logo_url) sidebarLogoUrl.value = data.sidebar_logo_url.trim()
+      applyConfig(data)
       loaded.value = true
     } catch {
       // Keep default headings if backend config endpoint is unavailable
@@ -32,6 +42,7 @@ export const useConfigStore = defineStore('config', () => {
     movieListHeading,
     sidebarLogoUrl,
     loaded,
+    applyConfig,
     fetchConfig,
   }
 })

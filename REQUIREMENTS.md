@@ -44,7 +44,7 @@ The application manages three core entities with comprehensive CRUD operations:
 - Notifications
 
 ### Movies
-- Movie database with metadata from external APIs (**TMDB v3 API**), with manual-entry fallback when `TMDB_API_KEY` is not configured
+- Movie database with metadata from external APIs (**TMDB v3 API**), with manual-entry fallback when no TMDB API key is configured in **Settings → Admin**
 - Tags/categories (genres) and ratings
 - User reviews (max 140 chars) and blind ratings (1–10 IMDb-style)
 - Independent per-user watch status tracking (submitting a rating defaults to marking the movie as watched, `mark_watched: true`, and watched state can still be toggled independently at any time)
@@ -271,7 +271,7 @@ Vue 3 frontend with PWA capabilities:
 - Pinia stores for auth, config, movies, members, notifications, theme, and toasts
 - API service layer
 - Client-side appearance settings in **Settings**: Dark / Light / System mode + 8 accent color themes (persisted in `localStorage`)
-- Runtime-configurable branding (`SIDEBAR_HEADING`, `MOVIE_LIST_HEADING`, `SIDEBAR_LOGO_URL`) loaded from `GET /api/config`
+- Runtime-configurable branding (`sidebar_heading`, `movie_list_heading`, `sidebar_logo_url`) managed in **Settings → Admin** and loaded from `GET /api/config`
 - Local storage sync for offline support (future PWA enhancement)
 
 ---
@@ -309,7 +309,7 @@ Application security measures:
 ### Access Control
 - JWT token authentication (`Authorization: Bearer`, stored client-side in `localStorage`)
 - Role-based access control (member vs. admin)
-- Token expiration enforcement (`ACCESS_TOKEN_EXPIRE_MINUTES`)
+- Token expiration enforcement (default 30 days, configurable in **Settings → Admin → Sessions**) and force-logout revocation via `tokens_valid_after`
 - HttpOnly/Secure cookie-based auth (future hardening option)
 
 ---
@@ -343,13 +343,11 @@ Docker Compose deployment configuration:
 - Redis cache (optional, not currently included)
 
 ### Environment Variables
-See `.env.example` for full documentation:
-- **Required for production:** `POSTGRES_PASSWORD`, `APP_BASE_URL`, `CORS_ORIGINS` (defaults to `APP_BASE_URL` when blank)
-- **Optional overrides (auto-generated in DB if blank):** `SECRET_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
-- **Optional:** `TMDB_API_KEY`, `PORT` (default `3001`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `10080`)
-- **Optional SMTP relay:** `SMTP_HOST`, `SMTP_PORT` (default `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_TLS` (default `true`), `SMTP_USE_SSL` (default `false`) — *requires an already-accessible mail relay; leave `SMTP_HOST` blank to run without email*
-- **Branding:** `SIDEBAR_HEADING` (default `Movie Night`), `MOVIE_LIST_HEADING` (default `Shared Movie List`), `SIDEBAR_LOGO_URL`
-- **Database & Debug:** `POSTGRES_DB`, `POSTGRES_USER`, `DEBUG` (default `false`; gates `/api/docs` and weak `SECRET_KEY` check)
+See `.env.example` for full documentation (infrastructure/bootstrap settings only):
+- **Required for production:** `POSTGRES_PASSWORD`, `APP_BASE_URL`
+- **Optional overrides (auto-generated in DB if blank):** `SECRET_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+- **Optional:** `PORT` (default `3001`), `POSTGRES_DB`, `POSTGRES_USER`
+- **Managed in-app under Settings → Admin (stored in PostgreSQL):** Branding (`sidebar_heading`, `movie_list_heading`, `sidebar_logo_url`), optional SMTP relay, TMDB API key, Web Push contact email (`vapid_subject`), session duration (default 30 days), and **Log Out All Sessions**. External credentials (`smtp_password`, `tmdb_api_key`) are masked in the UI/API and excluded from JSON backup exports.
 
 ---
 

@@ -49,6 +49,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   onUnauthorized(() => {
     clearSession()
+    import('@/router').then(({ default: router }) => {
+      if (!router.currentRoute.value.meta.guestOnly) {
+        router.replace('/login')
+      }
+    })
   })
 
   async function checkBootstrapStatus(force = false): Promise<boolean> {

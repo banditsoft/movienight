@@ -36,6 +36,7 @@ from app.schemas import (
 )
 from app.services.helpers import dump_genres, extract_year, parse_genres, user_to_brief
 from app.services.notifications import notify_new_movie
+from app.services.runtime_settings import is_tmdb_configured
 from app.services.tmdb import TMDBError, get_tmdb_movie_details, search_tmdb_movies
 
 router = APIRouter(prefix="/movies", tags=["Movies"])
@@ -137,8 +138,7 @@ async def tmdb_search(
     _current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    settings = get_settings()
-    if not settings.tmdb_configured:
+    if not is_tmdb_configured(session):
         return TMDBSearchResponse(
             configured=False,
             results=[],

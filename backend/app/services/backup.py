@@ -25,6 +25,11 @@ from app.models import (
     UserSettings,
     WatchStatus,
 )
+from app.services.runtime_settings import (
+    EXCLUDED_BACKUP_SECRET_KEYS,
+    load_runtime_settings,
+    reset_runtime_settings_cache,
+)
 from app.services.secrets import init_app_secrets, reset_secret_caches
 
 logger = logging.getLogger(__name__)
@@ -96,6 +101,8 @@ def export_backup(session: Session) -> Dict[str, Any]:
         table = model.__table__  # type: ignore[attr-defined]
         col_names = [col.name for col in table.columns]
         rows = session.exec(select(model)).all()
+        if model is AppSecret:
+            rows = [row for row in rows if row.key not in EXCLUDED_BACKUP_SECRET_KEYS]
         tables_data[table.name] = [
             {name: _serialize_value(getattr(row, name)) for name in col_names}
             for row in rows
@@ -255,9 +262,11 @@ def restore_backup(session: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
         logger.exception("Backup restore failed due to database error")
         raise BackupValidationError("Database error while restoring backup.") from exc
 
-    # Refresh in-memory SECRET_KEY / VAPID caches (and generate if absent from backup).
+    # Refresh in-memory SECRET_KEY / VAPID / runtime settings caches.
     reset_secret_caches()
     init_app_secrets(session)
+    reset_runtime_settings_cache()
+    load_runtime_settings(session)
 
     return {
         "counts": counts,

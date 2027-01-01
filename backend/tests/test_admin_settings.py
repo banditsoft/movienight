@@ -57,6 +57,7 @@ def test_admin_branding_updates_public_config(client: TestClient, admin_user):
         "sidebar_heading": "Friday Flicks",
         "movie_list_heading": "Our Watchlist",
         "sidebar_logo_url": "https://example.com/logo.png",
+        "email_enabled": False,
     }
 
 

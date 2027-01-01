@@ -119,6 +119,8 @@ if _STATIC_DIR.is_dir():
 
     _static_root = _STATIC_DIR.resolve()
     _index_file = _static_root / "index.html"
+    _no_cache_files = {"index.html", "sw.js", "manifest.json"}
+    _no_cache_headers = {"Cache-Control": "no-cache, no-store, must-revalidate"}
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str):
@@ -126,5 +128,7 @@ if _STATIC_DIR.is_dir():
             raise HTTPException(status_code=404, detail="Not found")
         candidate = (_static_root / full_path).resolve()
         if candidate.is_file() and candidate.is_relative_to(_static_root):
+            if candidate.name in _no_cache_files:
+                return FileResponse(candidate, headers=_no_cache_headers)
             return FileResponse(candidate)
-        return FileResponse(_index_file)
+        return FileResponse(_index_file, headers=_no_cache_headers)

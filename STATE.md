@@ -2,7 +2,8 @@
 
 ### Agent Rules
 - Don't run any git commands unless explicitly asked to.
-- Read documentation files when starting a new chat/task REQUIREMENTS.md and README.md, and keep up to date when changes are made.
+- Read documentation files when starting a new chat/task REQUIREMENTS.md and README.md
+- Keep REQUIREMENTS.md up to date, dont make any changes to README.md unless explicitly asked to.
 
 ### Current Status
 - Core application (auth, first-run `/setup`, invite-only registration, shared movie list, TMDB search/import with manual fallback, independent watch status with auto-mark-watched on rating, 1–10 blind ratings, 140-char reviews, skip logs, member profiles, theme/accent settings, `/api/config` branding) is complete and deployed on a public test server.

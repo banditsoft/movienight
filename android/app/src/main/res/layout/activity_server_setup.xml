@@ -22,6 +22,7 @@
             android:src="@mipmap/ic_launcher" />
 
         <TextView
+            android:id="@+id/setupTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -31,6 +32,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/setupSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -163,7 +165,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:textColor="@color/text_muted"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/checkNowButton"
@@ -174,6 +177,7 @@
                 android:text="@string/notif_check_now"
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
+                android:visibility="gone"
                 app:cornerRadius="12dp"
                 app:strokeColor="@color/navy_700" />
 

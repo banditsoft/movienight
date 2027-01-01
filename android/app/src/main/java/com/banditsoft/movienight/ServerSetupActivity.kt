@@ -72,6 +72,8 @@ class ServerSetupActivity : AppCompatActivity() {
 
         val existingUrl = prefs.serverUrl
         if (!existingUrl.isNullOrBlank()) {
+            binding.setupTitle.text = getString(R.string.settings_title)
+            binding.setupSubtitle.text = getString(R.string.settings_subtitle)
             binding.urlInput.setText(existingUrl)
             binding.urlInput.setSelection(existingUrl.length)
             binding.cancelButton.visibility = View.VISIBLE
@@ -173,13 +175,20 @@ class ServerSetupActivity : AppCompatActivity() {
     }
 
     private fun updateSessionStatus() {
+        val isConnected = !prefs.serverUrl.isNullOrBlank()
         val hasToken = !prefs.authToken.isNullOrBlank()
-        binding.sessionStatusText.text = getString(
-            if (hasToken) R.string.notif_status_signed_in else R.string.notif_status_signed_out
-        )
-        binding.sessionStatusText.setTextColor(
-            ContextCompat.getColor(this, if (hasToken) R.color.success_green else R.color.text_muted)
-        )
+
+        binding.sessionStatusText.visibility = if (isConnected) View.VISIBLE else View.GONE
+        binding.checkNowButton.visibility = if (isConnected && hasToken) View.VISIBLE else View.GONE
+
+        if (isConnected) {
+            binding.sessionStatusText.text = getString(
+                if (hasToken) R.string.notif_status_signed_in else R.string.notif_status_signed_out
+            )
+            binding.sessionStatusText.setTextColor(
+                ContextCompat.getColor(this, if (hasToken) R.color.success_green else R.color.text_muted)
+            )
+        }
     }
 
     private fun hasNotificationPermission(): Boolean {

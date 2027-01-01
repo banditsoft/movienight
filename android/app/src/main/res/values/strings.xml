@@ -6,6 +6,8 @@
 
     <string name="setup_title">Connect to Movie Night</string>
     <string name="setup_subtitle">Enter the URL of your self-hosted Movie Night server.</string>
+    <string name="settings_title">Android App Settings</string>
+    <string name="settings_subtitle">Manage your Movie Night server connection and background alerts.</string>
     <string name="setup_url_label">Server URL</string>
     <string name="setup_url_hint">https://movies.example.com</string>
     <string name="setup_connect">Connect</string>

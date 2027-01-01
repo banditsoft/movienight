@@ -40,3 +40,12 @@ Thumbs.db
 
 # Build files
 movienight.tar
+apk-out/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.keystore
+android/*.jks

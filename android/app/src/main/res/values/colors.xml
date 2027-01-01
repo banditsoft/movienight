@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy_950">#0A0F1C</color>
+    <color name="navy_900">#0F1629</color>
+    <color name="navy_850">#131C33</color>
+    <color name="navy_800">#1A2542</color>
+    <color name="navy_700">#243356</color>
+    <color name="brand_500">#3B82F6</color>
+    <color name="brand_600">#2563EB</color>
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="text_muted">#64748B</color>
+    <color name="error_red">#F87171</color>
+    <color name="success_green">#34D399</color>
+    <color name="ic_launcher_background">#0A0F1C</color>
+</resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Movie Night</string>
+    <string name="shortcut_settings_short">App Settings</string>
+    <string name="shortcut_settings_long">Server &amp; Notifications</string>
+
+    <string name="setup_title">Connect to Movie Night</string>
+    <string name="setup_subtitle">Enter the URL of your self-hosted Movie Night server.</string>
+    <string name="setup_url_label">Server URL</string>
+    <string name="setup_url_hint">https://movies.example.com</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_connecting">Connecting…</string>
+    <string name="setup_cancel">Back to App</string>
+
+    <string name="notif_section_title">Android Background Notifications</string>
+    <string name="notif_section_desc">Periodically checks your server every ~15 minutes for new unread notifications while signed in.</string>
+    <string name="notif_toggle_label">Enable background notifications</string>
+    <string name="notif_check_now">Check for notifications now</string>
+    <string name="notif_status_signed_in">Signed-in session synced from app</string>
+    <string name="notif_status_signed_out">Sign in inside Movie Night to start receiving alerts</string>
+    <string name="notif_channel_name">Movie Night Updates</string>
+    <string name="notif_channel_desc">New movies, ratings, reviews, and picker alerts from your Movie Night server.</string>
+
+    <string name="offline_title">Unable to reach server</string>
+    <string name="offline_retry">Retry</string>
+    <string name="offline_change_server">Change Server</string>
+</resources>

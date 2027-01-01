@@ -263,8 +263,27 @@
           </p>
         </div>
 
+        <div
+          v-if="isAndroidApp"
+          class="rounded-xl bg-navy-900 border border-navy-700/70 px-4 py-3 space-y-2.5"
+        >
+          <p class="text-xs text-slate-300">
+            Running in the Movie Night Android app. Manage server connection and background
+            notification polling in Android App Settings
+            <span class="text-slate-400">
+              (Background alerts: {{ androidNotifEnabled ? 'Enabled' : 'Disabled' }})
+            </span>.
+          </p>
+          <button
+            type="button"
+            class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold"
+            @click="openAndroidAppSettings"
+          >
+            Open Android App Settings
+          </button>
+        </div>
         <p
-          v-if="!pushServerConfigured"
+          v-else-if="!pushServerConfigured"
           class="text-xs text-slate-400 rounded-xl bg-navy-900 border border-navy-700/70 px-3.5 py-2.5"
         >
           Push notifications aren't configured on this server yet. In-app notifications still work.
@@ -869,7 +888,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { AlertTriangle, Download, Mail, Monitor, Moon, Pipette, Sun, Trash2, Upload } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -1002,6 +1021,30 @@ const moviesTransferBusy = computed(() => exportingMovies.value || importingMovi
 const selectedMoviesFile = ref<File | null>(null)
 const moviesFileInput = ref<HTMLInputElement | null>(null)
 const lastMoviesImportResult = ref<MoviesImportResult | null>(null)
+
+const isAndroidApp = typeof window !== 'undefined' && Boolean(window.MovieNightAndroid)
+const androidNotifEnabled = ref(
+  isAndroidApp ? Boolean(window.MovieNightAndroid?.isNotificationsEnabled()) : false
+)
+
+function refreshAndroidStatus() {
+  if (isAndroidApp) {
+    androidNotifEnabled.value = Boolean(window.MovieNightAndroid?.isNotificationsEnabled())
+  }
+}
+
+function openAndroidAppSettings() {
+  window.MovieNightAndroid?.openAppSettings()
+}
+
+if (typeof document !== 'undefined' && isAndroidApp) {
+  document.addEventListener('visibilitychange', refreshAndroidStatus)
+  window.addEventListener('focus', refreshAndroidStatus)
+  onUnmounted(() => {
+    document.removeEventListener('visibilitychange', refreshAndroidStatus)
+    window.removeEventListener('focus', refreshAndroidStatus)
+  })
+}
 
 const pushServerConfigured = ref(false)
 const pushBrowserSupported = isPushSupported()

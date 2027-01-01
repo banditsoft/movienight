@@ -9,6 +9,8 @@
 
 # Docs & archives
 docs/
+android/
+apk-out/
 *.tar
 *.md
 

@@ -76,9 +76,7 @@
               v-for="movie in moviesStore.items"
               :key="movie.id"
               :movie="movie"
-              :toggling="togglingId === movie.id"
               @open="(id) => router.push(`/movies/${id}`)"
-              @toggle-watch="handleToggleWatch"
             />
           </tbody>
         </table>
@@ -159,7 +157,6 @@ const moviesStore = useMoviesStore()
 const toast = useToastStore()
 
 const addModalOpen = ref(false)
-const togglingId = ref<number | null>(null)
 const searchInput = ref(moviesStore.search)
 let debounceTimer: number | null = null
 
@@ -200,18 +197,6 @@ async function load() {
     await moviesStore.fetchMovies()
   } catch (err) {
     toast.error(extractApiError(err, 'Failed to load movies'))
-  }
-}
-
-async function handleToggleWatch(movieId: number) {
-  togglingId.value = movieId
-  try {
-    const res = await moviesStore.toggleWatched(movieId)
-    toast.success(res.watched ? 'Marked as watched' : 'Marked as not watched')
-  } catch (err) {
-    toast.error(extractApiError(err, 'Could not update watch status'))
-  } finally {
-    togglingId.value = null
   }
 }
 

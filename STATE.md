@@ -1,7 +1,8 @@
 # Project State - Movie Night
 
 ### Agent Rules
-- Never run `git commit`, `git push`, or other git write commands. Leave all changes uncommitted so I can review and commit them myself.
+- Don't run any git commands unless explicitly asked to.
+- Read documentation files when starting a new chat/task REQUIREMENTS.md and README.md, and keep up to date when changes are made.
 
 ### Current Status
 - Core application (auth, first-run `/setup`, invite-only registration, shared movie list, TMDB search/import with manual fallback, independent watch status with auto-mark-watched on rating, 1–10 blind ratings, 140-char reviews, skip logs, member profiles, theme/accent settings, `/api/config` branding) is complete and deployed on a public test server.

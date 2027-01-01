@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-bold text-white tracking-tight">Movie Night Picker</h1>
+        <h1 class="text-3xl font-bold text-white tracking-tight">Feature Film</h1>
         <p class="text-sm text-slate-400 mt-1">
           Nominate movies together and auto-spin when everyone is ready — or do a quick solo pick.
         </p>

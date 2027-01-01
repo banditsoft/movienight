@@ -831,12 +831,12 @@
       </div>
     </section>
 
-    <!-- Admin: Movie Night Picker Settings -->
+    <!-- Admin: Feature Film Settings -->
     <section
       class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5"
     >
       <div>
-        <h2 class="text-lg font-bold text-white">Movie Night Picker</h2>
+        <h2 class="text-lg font-bold text-white">Feature Film</h2>
         <p class="text-xs text-slate-400">
           Configure how many movies each member can nominate per group poll and manage pick history.
         </p>
@@ -861,7 +861,7 @@
           :disabled="savingPickerSettings"
           class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
         >
-          {{ savingPickerSettings ? 'Saving...' : 'Save Picker Setting' }}
+          {{ savingPickerSettings ? 'Saving...' : 'Save Setting' }}
         </button>
       </form>
 

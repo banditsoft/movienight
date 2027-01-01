@@ -197,7 +197,7 @@ let pollTimer: number | null = null
 
 const navItems = [
   { to: '/movies', label: 'Movies', match: '/movies', icon: Home },
-  { to: '/picker', label: 'Picker', match: '/picker', icon: Dices },
+  { to: '/picker', label: 'Feature Film', match: '/picker', icon: Dices },
   { to: '/members', label: 'Members', match: '/members', icon: Users },
   {
     to: '/notifications',

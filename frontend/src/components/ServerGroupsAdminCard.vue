@@ -51,7 +51,6 @@
                   Active
                 </span>
               </div>
-              <div class="text-xs text-slate-400 mt-0.5 truncate">{{ grp.movie_list_heading }}</div>
             </div>
           </div>
 
@@ -122,7 +121,6 @@
                     Active
                   </span>
                 </div>
-                <div class="text-xs text-slate-400">{{ grp.movie_list_heading }}</div>
               </td>
               <td class="px-4 py-3 text-slate-300">{{ grp.member_count }}</td>
               <td class="px-4 py-3 text-slate-300">{{ grp.movie_count }}</td>
@@ -201,28 +199,16 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">Group Name *</label>
-            <input
-              v-model="createForm.name"
-              required
-              maxlength="100"
-              type="text"
-              placeholder="e.g. Family Movie Night"
-              class="w-full rounded-xl bg-navy-850 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">Movie List Heading</label>
-            <input
-              v-model="createForm.movie_list_heading"
-              maxlength="100"
-              type="text"
-              placeholder="Shared Movie List"
-              class="w-full rounded-xl bg-navy-850 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
-            />
-          </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Group Name *</label>
+          <input
+            v-model="createForm.name"
+            required
+            maxlength="100"
+            type="text"
+            placeholder="e.g. Family Movie Night"
+            class="w-full rounded-xl bg-navy-850 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
         </div>
 
         <div class="flex flex-wrap items-center gap-4">
@@ -370,7 +356,6 @@ const joiningGroupId = ref<number | null>(null)
 
 const createForm = reactive({
   name: '',
-  movie_list_heading: '',
   include_self: true,
 })
 const selectedMemberIds = ref<number[]>([])
@@ -385,7 +370,6 @@ const otherUsers = computed(() =>
 
 function openCreateModal() {
   createForm.name = ''
-  createForm.movie_list_heading = ''
   createForm.include_self = true
   selectedMemberIds.value = []
   createModalOpen.value = true
@@ -423,13 +407,11 @@ async function handleCreateGroup() {
   try {
     const grp = await groupsStore.createGroup({
       name: createForm.name.trim(),
-      movie_list_heading: createForm.movie_list_heading.trim() || undefined,
       include_self: createForm.include_self,
       member_ids: selectedMemberIds.value,
     })
     createModalOpen.value = false
     createForm.name = ''
-    createForm.movie_list_heading = ''
     selectedMemberIds.value = []
     await loadAllGroups()
     emit('changed')

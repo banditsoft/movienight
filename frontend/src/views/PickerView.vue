@@ -239,7 +239,7 @@
             <input
               v-model="nominateSearch"
               type="text"
-              placeholder="Search shared movie list..."
+              placeholder="Search watchlist..."
               class="w-full rounded-xl bg-navy-900 border border-navy-700 pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>

@@ -482,3 +482,71 @@ def test_alembic_008_migration_backfills_existing_v7_database():
         get_settings.cache_clear()
         if os.path.exists(db_path):
             os.unlink(db_path)
+
+
+def test_group_logo_upload_validation_and_delete(client: TestClient, admin_user: User):
+    from PIL import Image
+
+    alex = login_headers(client, "admin@movienight.local", "adminpass123")
+    groups = client.get("/api/groups", headers=alex).json()
+    gid = groups[0]["id"]
+
+    # Regular member cannot upload or delete logo
+    sam_user, sam = _register_via_invite(client, alex, gid, "Sam", "sam-logo@example.com")
+    png_buf = io.BytesIO()
+    Image.new("RGBA", (300, 150), (59, 130, 246, 200)).save(png_buf, format="PNG")
+    png_bytes = png_buf.getvalue()
+
+    assert (
+        client.post(
+            f"/api/groups/{gid}/logo",
+            files={"file": ("logo.png", png_bytes, "image/png")},
+            headers=sam,
+        ).status_code
+        == 403
+    )
+
+    # Admin uploads valid PNG -> resized and returned as data URI
+    up = client.post(
+        f"/api/groups/{gid}/logo",
+        files={"file": ("logo.png", png_bytes, "image/png")},
+        headers=alex,
+    )
+    assert up.status_code == 200, up.text
+    logo_uri = up.json()["logo_url"]
+    assert logo_uri.startswith("data:image/webp;base64,") or logo_uri.startswith("data:image/png;base64,")
+
+    # SVG is rejected to prevent XSS
+    svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    bad_svg = client.post(
+        f"/api/groups/{gid}/logo",
+        files={"file": ("logo.svg", svg_bytes, "image/svg+xml")},
+        headers=alex,
+    )
+    assert bad_svg.status_code == 422
+
+    # Oversized upload (> 2 MB) is rejected with 413
+    too_big = client.post(
+        f"/api/groups/{gid}/logo",
+        files={"file": ("huge.png", b"x" * (2 * 1024 * 1024 + 10), "image/png")},
+        headers=alex,
+    )
+    assert too_big.status_code == 413
+
+    # Logo backing can be toggled between none, light, dark; invalid values rejected
+    bg_light = client.put(f"/api/groups/{gid}", json={"logo_bg": "light"}, headers=alex)
+    assert bg_light.status_code == 200, bg_light.text
+    assert bg_light.json()["logo_bg"] == "light"
+
+    bg_dark = client.put(f"/api/groups/{gid}", json={"logo_bg": "dark"}, headers=alex)
+    assert bg_dark.status_code == 200, bg_dark.text
+    assert bg_dark.json()["logo_bg"] == "dark"
+
+    assert client.put(f"/api/groups/{gid}", json={"logo_bg": "neon"}, headers=alex).status_code == 422
+
+    # Delete logo clears logo_url and resets logo_bg
+    deleted = client.delete(f"/api/groups/{gid}/logo", headers=alex)
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["logo_url"] == ""
+    assert deleted.json()["logo_bg"] == "none"
+

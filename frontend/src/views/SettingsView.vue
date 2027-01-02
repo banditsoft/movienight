@@ -119,7 +119,7 @@
           <SettingsNotificationsSection v-else-if="desktopActiveSectionId === 'notifications'" />
 
           <SettingsGroupDetailsSection
-            v-else-if="showGroupSection && desktopActiveSectionId === 'group-details'"
+            v-else-if="showGroupSection && desktopActiveSectionId === 'group-branding'"
           />
 
           <SettingsGroupPickerSection
@@ -176,7 +176,6 @@ import {
   ArrowLeftRight,
   Bell,
   ChevronRight,
-  Clapperboard,
   Database,
   Dices,
   Layers,
@@ -208,12 +207,11 @@ type SectionId =
   | 'appearance'
   | 'profile'
   | 'notifications'
-  | 'group-details'
+  | 'group-branding'
   | 'group-picker'
   | 'group-transfer'
   | 'admin-groups'
   | 'admin-users'
-  | 'admin-branding'
   | 'admin-smtp'
   | 'admin-integrations'
   | 'admin-backup'
@@ -289,10 +287,10 @@ const navGroups = computed<NavGroup[]>(() => {
       label: `Group · ${groupsStore.activeGroup.name}`,
       items: [
         {
-          id: 'group-details',
-          label: 'Group Details',
-          description: 'Name, movie list heading & group logo',
-          icon: Clapperboard,
+          id: 'group-branding',
+          label: 'Branding',
+          description: 'Group name & optional header logo',
+          icon: Sparkles,
         },
         {
           id: 'group-picker',
@@ -327,12 +325,6 @@ const navGroups = computed<NavGroup[]>(() => {
           label: 'Server Users',
           description: 'Accounts, roles, status & reset links',
           icon: Users,
-        },
-        {
-          id: 'admin-branding',
-          label: 'Branding',
-          description: 'Default headings & sidebar logo',
-          icon: Sparkles,
         },
         {
           id: 'admin-smtp',
@@ -396,7 +388,7 @@ const activeDesktopGroup = computed<NavGroup>(() => {
 
 const lastSectionByGroup: Record<NavGroupId, SectionId> = {
   account: 'appearance',
-  group: 'group-details',
+  group: 'group-branding',
   admin: 'admin-groups',
 }
 
@@ -437,10 +429,8 @@ const isWideSection = computed(
   () => desktopActiveSectionId.value === 'admin-groups' || desktopActiveSectionId.value === 'admin-users'
 )
 
-const adminConfigMode = computed<'branding' | 'smtp' | 'integrations' | 'sessions' | null>(() => {
+const adminConfigMode = computed<'smtp' | 'integrations' | 'sessions' | null>(() => {
   switch (desktopActiveSectionId.value) {
-    case 'admin-branding':
-      return 'branding'
     case 'admin-smtp':
       return 'smtp'
     case 'admin-integrations':
@@ -532,7 +522,6 @@ watch(
     if (section === 'admin-groups' || section === 'admin-users') {
       void loadServerUsers()
     } else if (
-      section === 'admin-branding' ||
       section === 'admin-smtp' ||
       section === 'admin-integrations' ||
       section === 'admin-sessions'

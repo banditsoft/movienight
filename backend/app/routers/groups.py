@@ -2,7 +2,7 @@
 from collections import Counter
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlmodel import Session, delete, select
 
 from app.core.database import get_session
@@ -23,6 +23,12 @@ from app.models import (
     utcnow,
 )
 from app.routers.picker import manager as picker_manager
+from app.services.images import (
+    MAX_LOGO_UPLOAD_BYTES,
+    LogoTooLargeError,
+    LogoValidationError,
+    process_group_logo,
+)
 from app.schemas import (
     GroupCreate,
     GroupMemberAddRequest,
@@ -67,6 +73,7 @@ def serialize_group(
         name=group.name,
         movie_list_heading=group.movie_list_heading,
         logo_url=group.logo_url,
+        logo_bg=group.logo_bg or "none",
         picker_max_nominations=group.picker_max_nominations,
         is_admin=is_admin,
         is_member=is_member,
@@ -173,6 +180,7 @@ def create_group(
         name=payload.name.strip(),
         movie_list_heading=heading,
         logo_url=logo_url,
+        logo_bg=payload.logo_bg,
         picker_max_nominations=payload.picker_max_nominations,
         created_by_user_id=admin.id,
         created_at=now,
@@ -277,9 +285,71 @@ def update_group(
         group.movie_list_heading = payload.movie_list_heading.strip() or "Shared Movie List"
     if "logo_url" in fields and payload.logo_url is not None:
         group.logo_url = payload.logo_url.strip()
+    if "logo_bg" in fields and payload.logo_bg is not None:
+        group.logo_bg = payload.logo_bg
     if "picker_max_nominations" in fields and payload.picker_max_nominations is not None:
         group.picker_max_nominations = max(1, min(5, int(payload.picker_max_nominations)))
 
+    group.updated_at = utcnow()
+    session.add(group)
+    session.commit()
+    session.refresh(group)
+
+    member_counts, movie_counts = _group_counts(session, [group_id])
+    return serialize_group(
+        group,
+        current_user,
+        membership,
+        member_count=member_counts.get(group_id, 0),
+        movie_count=movie_counts.get(group_id, 0),
+    )
+
+
+@router.post("/{group_id}/logo", response_model=GroupSummary)
+async def upload_group_logo(
+    group_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Group Admin or Server Admin: upload and optimize a custom group logo (PNG/JPG/WebP, max 2 MB)."""
+    group, membership = _require_group_or_server_admin(session, group_id, current_user)
+
+    raw = await file.read(MAX_LOGO_UPLOAD_BYTES + 1)
+    try:
+        data_uri = process_group_logo(raw)
+    except LogoTooLargeError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except LogoValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    group.logo_url = data_uri
+    group.updated_at = utcnow()
+    session.add(group)
+    session.commit()
+    session.refresh(group)
+
+    member_counts, movie_counts = _group_counts(session, [group_id])
+    return serialize_group(
+        group,
+        current_user,
+        membership,
+        member_count=member_counts.get(group_id, 0),
+        movie_count=movie_counts.get(group_id, 0),
+    )
+
+
+@router.delete("/{group_id}/logo", response_model=GroupSummary)
+def delete_group_logo(
+    group_id: int,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Group Admin or Server Admin: remove the custom group logo."""
+    group, membership = _require_group_or_server_admin(session, group_id, current_user)
+
+    group.logo_url = ""
+    group.logo_bg = "none"
     group.updated_at = utcnow()
     session.add(group)
     session.commit()

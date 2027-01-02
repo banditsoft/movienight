@@ -97,7 +97,7 @@
         </option>
       </select>
       <p class="text-[11px] text-slate-400 mt-1.5">
-        Applies immediately to your shared movie list on this device.
+        Applies immediately to your watchlist on this device.
       </p>
     </div>
   </section>

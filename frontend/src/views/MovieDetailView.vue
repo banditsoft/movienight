@@ -7,7 +7,7 @@
         class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors"
       >
         <ArrowLeft class="h-4 w-4" />
-        Back to Shared Movie List
+        Back to Watchlist
       </router-link>
 
       <div v-if="movie && (groupsStore.isGroupAdmin || canDeleteMovie)" class="flex items-center gap-2">
@@ -96,7 +96,7 @@
             <!-- Added By & Watched By -->
             <div class="flex flex-wrap items-center gap-6 pt-2 text-sm">
               <div class="flex items-center gap-2">
-                <span class="text-slate-400">Added by</span>
+                <span class="text-slate-400">Suggested by</span>
                 <UserAvatar :name="movie.added_by.display_name" :color="movie.added_by.avatar_color" size="xs" />
                 <span class="text-slate-100 font-medium">{{ movie.added_by.display_name }}</span>
               </div>

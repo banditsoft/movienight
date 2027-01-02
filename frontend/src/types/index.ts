@@ -20,11 +20,14 @@ export interface AuthResponse {
   joined_group_id?: number | null
 }
 
+export type GroupLogoBg = 'none' | 'light' | 'dark'
+
 export interface GroupSummary {
   id: number
   name: string
   movie_list_heading: string
   logo_url: string
+  logo_bg: GroupLogoBg
   picker_max_nominations: number
   is_admin: boolean
   is_member: boolean
@@ -37,6 +40,7 @@ export interface GroupCreatePayload {
   name: string
   movie_list_heading?: string
   logo_url?: string
+  logo_bg?: GroupLogoBg
   picker_max_nominations?: number
   include_self?: boolean
   member_ids?: number[]
@@ -46,6 +50,7 @@ export interface GroupUpdatePayload {
   name?: string
   movie_list_heading?: string
   logo_url?: string
+  logo_bg?: GroupLogoBg
   picker_max_nominations?: number
 }
 

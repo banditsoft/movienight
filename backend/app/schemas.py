@@ -1,7 +1,7 @@
 """Pydantic request and response schemas."""
 from datetime import datetime
 import re
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -92,6 +92,7 @@ class GroupSummary(BaseModel):
     name: str
     movie_list_heading: str
     logo_url: str
+    logo_bg: str = "none"
     picker_max_nominations: int
     is_admin: bool = False  # True if current user is Group Admin or Server Admin
     is_member: bool = True
@@ -104,6 +105,7 @@ class GroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     movie_list_heading: Optional[str] = Field(default=None, max_length=100)
     logo_url: Optional[str] = Field(default=None, max_length=255)
+    logo_bg: Literal["none", "light", "dark"] = "none"
     picker_max_nominations: int = Field(default=1, ge=1, le=5)
     include_self: bool = True
     member_ids: List[int] = Field(default_factory=list)
@@ -121,6 +123,7 @@ class GroupUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     movie_list_heading: Optional[str] = Field(default=None, max_length=100)
     logo_url: Optional[str] = Field(default=None, max_length=255)
+    logo_bg: Optional[Literal["none", "light", "dark"]] = None
     picker_max_nominations: Optional[int] = Field(default=None, ge=1, le=5)
 
     @field_validator("name")

@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint, Column, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -44,7 +44,8 @@ class Group(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True, max_length=100)
     movie_list_heading: str = Field(default="Shared Movie List", max_length=100)
-    logo_url: str = Field(default="", max_length=255)
+    logo_url: str = Field(default="", sa_column=Column(Text, nullable=False, default=""))
+    logo_bg: str = Field(default="none", max_length=16)
     picker_max_nominations: int = Field(default=1, ge=1, le=5)
     created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)

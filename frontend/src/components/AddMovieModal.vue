@@ -9,8 +9,8 @@
         <!-- Header -->
         <div class="px-6 py-4 border-b border-navy-700/80 flex items-center justify-between">
           <div>
-            <h2 class="text-lg font-bold text-white">Add Movie</h2>
-            <p class="text-xs text-slate-400">Search TMDB or add a movie manually to the shared list.</p>
+            <h2 class="text-lg font-bold text-white">Suggest a Film</h2>
+            <p class="text-xs text-slate-400">Search TMDB or enter a film manually to suggest it to the group watchlist.</p>
           </div>
           <button
             type="button"
@@ -112,10 +112,10 @@
                   class="shrink-0 px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
                   @click="importMovie(item.tmdb_id)"
                 >
-                  {{ importingId === item.tmdb_id ? 'Adding...' : 'Add' }}
+                  {{ importingId === item.tmdb_id ? 'Suggesting...' : 'Suggest' }}
                 </button>
                 <span v-else class="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-medium">
-                  Added
+                  On list
                 </span>
               </div>
             </div>
@@ -206,7 +206,7 @@
                 :disabled="savingManual || !manual.title.trim()"
                 class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
               >
-                {{ savingManual ? 'Adding...' : 'Add Movie' }}
+                {{ savingManual ? 'Suggesting...' : 'Suggest a Film' }}
               </button>
             </div>
           </form>
@@ -291,10 +291,10 @@ async function importMovie(tmdbId: number) {
     const created = await moviesStore.importTMDBMovie(tmdbId)
     const match = results.value.find((r) => r.tmdb_id === tmdbId)
     if (match) match.already_added = true
-    toast.success(`Added "${created.title}" to the shared list`)
+    toast.success(`Suggested "${created.title}" to the watchlist`)
     emit('added', created.id)
   } catch (err) {
-    toast.error(extractApiError(err, 'Could not add movie'))
+    toast.error(extractApiError(err, 'Could not suggest movie'))
   } finally {
     importingId.value = null
   }
@@ -316,7 +316,7 @@ async function submitManual() {
       overview: manual.overview.trim() || null,
       genres,
     })
-    toast.success(`Added "${created.title}" to the shared list`)
+    toast.success(`Suggested "${created.title}" to the watchlist`)
     manual.title = ''
     manual.release_year = null
     manual.runtime = null
@@ -326,7 +326,7 @@ async function submitManual() {
     emit('added', created.id)
     emit('close')
   } catch (err) {
-    toast.error(extractApiError(err, 'Could not add movie'))
+    toast.error(extractApiError(err, 'Could not suggest movie'))
   } finally {
     savingManual.value = false
   }

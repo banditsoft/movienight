@@ -3,8 +3,8 @@
     <!-- Header matching docs/design/concept.png -->
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-bold tracking-tight text-white">{{ listHeading }}</h1>
-        <p class="text-slate-300 mt-1 text-[15px]">Add, track and see who has watched what!</p>
+        <h1 class="text-3xl font-bold tracking-tight text-white">Watchlist</h1>
+        <p class="text-slate-300 mt-1 text-[15px]">Suggest, track and see who has watched what!</p>
       </div>
       <button
         type="button"
@@ -12,7 +12,7 @@
         @click="addModalOpen = true"
       >
         <Plus class="h-4 w-4 stroke-[2.5]" />
-        Add Movie
+        Suggest a Film
       </button>
     </div>
 
@@ -66,7 +66,7 @@
           <thead>
             <tr class="bg-navy-800/70 border-b border-navy-700/80 text-xs font-semibold text-slate-200 tracking-wide">
               <th class="px-5 py-3.5">Movie</th>
-              <th class="px-5 py-3.5 hidden sm:table-cell">Added By</th>
+              <th class="px-5 py-3.5 hidden sm:table-cell">Suggested By</th>
               <th class="px-5 py-3.5 hidden md:table-cell">Watched By</th>
               <th class="px-5 py-3.5 text-right sm:text-left">Status</th>
             </tr>
@@ -86,7 +86,7 @@
         <Film class="h-10 w-10 text-slate-600 mx-auto mb-3" />
         <p class="text-slate-200 font-medium">No movies match your view</p>
         <p class="text-slate-400 text-sm mt-1">
-          {{ moviesStore.search ? 'Try clearing your search filter.' : 'Click "+ Add Movie" to start the shared club list.' }}
+          {{ moviesStore.search ? 'Try clearing your search filter.' : 'Click "+ Suggest a Film" to start your group\'s watchlist.' }}
         </p>
       </div>
     </div>
@@ -147,20 +147,14 @@ import { ChevronLeft, ChevronRight, Film, Plus, Search } from 'lucide-vue-next'
 import AddMovieModal from '@/components/AddMovieModal.vue'
 import MovieTableRow from '@/components/MovieTableRow.vue'
 import { extractApiError } from '@/services/api'
-import { useConfigStore } from '@/stores/config'
 import { useGroupsStore } from '@/stores/groups'
 import { useMoviesStore, type MovieStatusFilter } from '@/stores/movies'
 import { useToastStore } from '@/stores/toast'
 
 const router = useRouter()
-const configStore = useConfigStore()
 const groupsStore = useGroupsStore()
 const moviesStore = useMoviesStore()
 const toast = useToastStore()
-
-const listHeading = computed(
-  () => groupsStore.activeGroup?.movie_list_heading || configStore.movieListHeading
-)
 
 const addModalOpen = ref(false)
 const searchInput = ref(moviesStore.search)

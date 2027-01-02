@@ -1,65 +1,7 @@
 <template>
-  <!-- Admin: Branding -->
-  <section
-    v-if="mode === 'branding'"
-    class="rounded-2xl bg-navy-850 border border-navy-700/80 p-5 sm:p-6 space-y-4"
-  >
-    <div>
-      <h2 class="text-lg font-bold text-white">Branding</h2>
-      <p class="text-xs text-slate-400 mt-0.5">
-        Customize the headings and optional sidebar logo shown to all members. Changes apply immediately.
-      </p>
-    </div>
-
-    <form class="space-y-4" @submit.prevent="saveBrandingSettings">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Sidebar Heading</label>
-          <input
-            v-model="adminForm.sidebar_heading"
-            type="text"
-            maxlength="100"
-            placeholder="Movie Night"
-            class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Movie List Heading</label>
-          <input
-            v-model="adminForm.movie_list_heading"
-            type="text"
-            maxlength="100"
-            placeholder="Shared Movie List"
-            class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">Sidebar Logo URL (optional)</label>
-        <input
-          v-model="adminForm.sidebar_logo_url"
-          type="text"
-          maxlength="255"
-          placeholder="https://example.com/logo.png"
-          class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-        />
-        <p class="text-[11px] text-slate-500 mt-1">Leave blank to use the default text/icon header.</p>
-      </div>
-
-      <button
-        type="submit"
-        :disabled="savingBranding"
-        class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
-      >
-        {{ savingBranding ? 'Saving...' : 'Save Branding' }}
-      </button>
-    </form>
-  </section>
-
   <!-- Admin: Email / SMTP -->
   <section
-    v-else-if="mode === 'smtp'"
+    v-if="mode === 'smtp'"
     class="rounded-2xl bg-navy-850 border border-navy-700/80 p-5 sm:p-6 space-y-4"
   >
     <div>
@@ -112,7 +54,7 @@
             v-model="adminForm.smtp_from_name"
             type="text"
             maxlength="100"
-            placeholder="Defaults to sidebar heading"
+            placeholder="Defaults to Movie Night"
             class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
@@ -325,7 +267,7 @@ import { useToastStore } from '@/stores/toast'
 import type { AdminSettingsResponse } from '@/types'
 
 const props = defineProps<{
-  mode: 'branding' | 'smtp' | 'integrations' | 'sessions'
+  mode: 'smtp' | 'integrations' | 'sessions'
   settings: AdminSettingsResponse | null
 }>()
 
@@ -340,9 +282,6 @@ const toast = useToastStore()
 const sessionDurationOptions = [1, 7, 14, 30, 90]
 
 const adminForm = reactive({
-  sidebar_heading: 'Movie Night',
-  movie_list_heading: 'Shared Movie List',
-  sidebar_logo_url: '',
   smtp_host: '',
   smtp_port: 587,
   smtp_username: '',
@@ -366,7 +305,6 @@ const adminMeta = reactive({
   tmdb_configured: false,
 })
 
-const savingBranding = ref(false)
 const savingSmtp = ref(false)
 const savingIntegrations = ref(false)
 const savingSessions = ref(false)
@@ -375,9 +313,6 @@ const sendingTestEmail = ref(false)
 
 function syncFromProps(data: AdminSettingsResponse | null) {
   if (!data) return
-  adminForm.sidebar_heading = data.sidebar_heading
-  adminForm.movie_list_heading = data.movie_list_heading
-  adminForm.sidebar_logo_url = data.sidebar_logo_url
   adminForm.smtp_host = data.smtp_host
   adminForm.smtp_port = data.smtp_port
   adminForm.smtp_username = data.smtp_username
@@ -394,24 +329,6 @@ function syncFromProps(data: AdminSettingsResponse | null) {
 }
 
 watch(() => props.settings, syncFromProps, { immediate: true })
-
-async function saveBrandingSettings() {
-  savingBranding.value = true
-  try {
-    const { data } = await api.put<AdminSettingsResponse>('/admin/settings', {
-      sidebar_heading: adminForm.sidebar_heading,
-      movie_list_heading: adminForm.movie_list_heading,
-      sidebar_logo_url: adminForm.sidebar_logo_url,
-    })
-    syncFromProps(data)
-    emit('updated', data)
-    toast.success('Branding settings saved')
-  } catch (err) {
-    toast.error(extractApiError(err, 'Failed to save branding settings'))
-  } finally {
-    savingBranding.value = false
-  }
-}
 
 async function saveSmtpSettings() {
   savingSmtp.value = true

@@ -88,6 +88,22 @@ export const useGroupsStore = defineStore('groups', () => {
     return data
   }
 
+  async function uploadGroupLogo(groupId: number, file: File): Promise<GroupSummary> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const { data } = await api.post<GroupSummary>(`/groups/${groupId}/logo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    groups.value = groups.value.map((g) => (g.id === data.id ? data : g))
+    return data
+  }
+
+  async function deleteGroupLogo(groupId: number): Promise<GroupSummary> {
+    const { data } = await api.delete<GroupSummary>(`/groups/${groupId}/logo`)
+    groups.value = groups.value.map((g) => (g.id === data.id ? data : g))
+    return data
+  }
+
   async function deleteGroup(groupId: number): Promise<void> {
     await api.delete(`/groups/${groupId}`)
     const wasActive = activeGroupId.value === groupId
@@ -159,6 +175,8 @@ export const useGroupsStore = defineStore('groups', () => {
     switchGroup,
     createGroup,
     updateGroup,
+    uploadGroupLogo,
+    deleteGroupLogo,
     deleteGroup,
     reset,
   }

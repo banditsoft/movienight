@@ -41,16 +41,6 @@
             class="w-full rounded-xl bg-navy-900 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Movie List Heading (optional)</label>
-          <input
-            v-model="newGroupHeading"
-            maxlength="100"
-            type="text"
-            placeholder="Shared Movie List"
-            class="w-full rounded-xl bg-navy-900 border border-navy-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
-        </div>
         <button
           type="submit"
           :disabled="creatingGroup || !newGroupName.trim()"
@@ -107,7 +97,6 @@ const toast = useToastStore()
 const router = useRouter()
 
 const newGroupName = ref('')
-const newGroupHeading = ref('')
 const creatingGroup = ref(false)
 
 const inviteInput = ref('')
@@ -131,7 +120,6 @@ async function handleCreateGroup() {
   try {
     const grp = await groupsStore.createGroup({
       name: newGroupName.value.trim(),
-      movie_list_heading: newGroupHeading.value.trim() || undefined,
       include_self: true,
     })
     toast.success(`Created "${grp.name}"`)

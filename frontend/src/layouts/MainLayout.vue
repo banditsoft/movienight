@@ -24,22 +24,16 @@
         </router-link>
       </div>
 
-      <!-- Center: Logo + Title -->
+      <!-- Center: Fixed App Logo + Title -->
       <router-link
         :to="groupsStore.hasGroups ? '/movies' : '/no-groups'"
         class="justify-self-center flex items-center gap-2 font-bold text-base sm:text-lg text-white min-w-0 max-w-full"
         @click="mobileMenuOpen = false"
       >
-        <img
-          v-if="activeLogoUrl"
-          :src="activeLogoUrl"
-          :alt="activeHeading"
-          class="h-8 w-8 shrink-0 rounded-lg object-contain"
-        />
-        <span v-else class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white">
           <Clapperboard class="h-4.5 w-4.5" />
         </span>
-        <span class="truncate">{{ activeHeading }}</span>
+        <span class="truncate">Movie Night</span>
       </router-link>
 
       <!-- Right: Notifications Bell -->
@@ -73,23 +67,17 @@
       class="fixed lg:static inset-y-0 left-0 z-50 w-60 shrink-0 bg-navy-900 border-r border-navy-700/70 flex flex-col transition-transform duration-200 lg:translate-x-0"
       :class="mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'"
     >
-      <!-- Brand -->
+      <!-- Fixed App Brand -->
       <div class="px-5 pt-6 pb-5 flex flex-col items-center border-b border-navy-800/80 gap-3">
         <router-link
           :to="groupsStore.hasGroups ? '/movies' : '/no-groups'"
           class="flex flex-col items-center gap-2 group"
           @click="mobileMenuOpen = false"
         >
-          <img
-            v-if="activeLogoUrl"
-            :src="activeLogoUrl"
-            :alt="activeHeading"
-            class="h-12 w-12 rounded-xl object-contain shadow-lg"
-          />
-          <span v-else class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500 shadow-lg shadow-brand-500/25 group-hover:bg-brand-600 transition-colors">
+          <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500 shadow-lg shadow-brand-500/25 group-hover:bg-brand-600 transition-colors">
             <Clapperboard class="h-7 w-7 text-white" />
           </span>
-          <span class="text-xl font-bold tracking-tight text-white text-center leading-tight">{{ activeHeading }}</span>
+          <span class="text-xl font-bold tracking-tight text-white text-center leading-tight">Movie Night</span>
         </router-link>
 
         <!-- Group Switcher (hidden for single-group users) -->
@@ -213,6 +201,50 @@
     <!-- Main Content -->
     <main class="flex-1 min-w-0 pt-14 lg:pt-0">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8">
+        <!-- Per-Group Header Branding -->
+        <div
+          v-if="groupsStore.activeGroup"
+          class="mb-4 flex items-center justify-between gap-3"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span
+              v-if="groupLogoUrl"
+              :class="groupLogoFrameClass"
+            >
+              <img
+                :src="groupLogoUrl"
+                :alt="groupsStore.activeGroup.name"
+                class="h-full w-full object-contain"
+                @error="groupLogoBroken = true"
+              />
+            </span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+              {{ groupsStore.activeGroup.name }}
+            </span>
+          </div>
+
+          <!-- Compact Mobile Group Switcher (when user belongs to multiple groups) -->
+          <div v-if="groupsStore.hasMultipleGroups" class="lg:hidden relative shrink-0 max-w-[180px]">
+            <label for="mobile-group-switcher" class="sr-only">Switch movie group</label>
+            <select
+              id="mobile-group-switcher"
+              :value="groupsStore.activeGroupId ?? ''"
+              aria-label="Switch movie group"
+              class="w-full appearance-none rounded-lg bg-navy-900 border border-navy-700/80 pl-2.5 pr-7 py-1 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 truncate"
+              @change="onGroupChange"
+            >
+              <option
+                v-for="grp in groupsStore.groups"
+                :key="grp.id"
+                :value="grp.id"
+              >
+                {{ grp.name }}
+              </option>
+            </select>
+            <ChevronsUpDown class="h-3 w-3 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+          </div>
+        </div>
+
         <router-view />
       </div>
     </main>
@@ -225,7 +257,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { Bell, ChevronsUpDown, Clapperboard, Dices, Home, LogOut, Menu, Settings, User, Users, X } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useConfigStore } from '@/stores/config'
 import { useGroupsStore } from '@/stores/groups'
 import { useMembersStore } from '@/stores/members'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -233,23 +264,36 @@ import { useNotificationsStore } from '@/stores/notifications'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const configStore = useConfigStore()
 const groupsStore = useGroupsStore()
 const membersStore = useMembersStore()
 const notificationsStore = useNotificationsStore()
 
 const mobileMenuOpen = ref(false)
+const groupLogoBroken = ref(false)
 let pollTimer: number | null = null
 
-const activeHeading = computed(() => {
-  if (groupsStore.activeGroup?.name) return groupsStore.activeGroup.name
-  return configStore.sidebarHeading
+const groupLogoUrl = computed(() => {
+  const raw = groupsStore.activeGroup?.logo_url?.trim() || ''
+  return raw && !groupLogoBroken.value ? raw : ''
 })
 
-const activeLogoUrl = computed(() => {
-  if (groupsStore.activeGroup?.logo_url) return groupsStore.activeGroup.logo_url
-  return configStore.sidebarLogoUrl
+const groupLogoFrameClass = computed(() => {
+  const bg = groupsStore.activeGroup?.logo_bg || 'none'
+  if (bg === 'light') {
+    return 'h-8 w-8 shrink-0 rounded-lg bg-white border border-slate-200/90 p-1 shadow-sm flex items-center justify-center'
+  }
+  if (bg === 'dark') {
+    return 'h-8 w-8 shrink-0 rounded-lg bg-slate-900 border border-slate-700/90 p-1 shadow-sm flex items-center justify-center'
+  }
+  return 'h-7 w-7 shrink-0 rounded-lg flex items-center justify-center'
 })
+
+watch(
+  () => groupsStore.activeGroup?.logo_url,
+  () => {
+    groupLogoBroken.value = false
+  }
+)
 
 const userRoleLabel = computed(() => {
   if (auth.isAdmin) return 'Server Admin'

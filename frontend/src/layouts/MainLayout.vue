@@ -1,33 +1,9 @@
 <template>
   <div class="min-h-screen bg-navy-950 text-slate-100 flex">
     <!-- Mobile Header -->
-    <div class="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-navy-900 border-b border-navy-700/80 px-4 flex items-center justify-between">
-      <router-link to="/movies" class="flex items-center gap-2.5 font-bold text-lg text-white">
-        <img
-          v-if="configStore.sidebarLogoUrl"
-          :src="configStore.sidebarLogoUrl"
-          :alt="configStore.sidebarHeading"
-          class="h-8 w-8 rounded-lg object-contain"
-        />
-        <span v-else class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500 text-white">
-          <Clapperboard class="h-4.5 w-4.5" />
-        </span>
-        {{ configStore.sidebarHeading }}
-      </router-link>
-      <div class="flex items-center gap-1">
-        <router-link
-          to="/notifications"
-          class="relative p-2 rounded-lg text-slate-300 hover:bg-navy-800"
-          aria-label="Notifications"
-        >
-          <Bell class="h-5 w-5" />
-          <span
-            v-if="notificationsStore.unreadCount > 0"
-            class="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white"
-          >
-            {{ notificationsStore.unreadCount > 9 ? '9+' : notificationsStore.unreadCount }}
-          </span>
-        </router-link>
+    <div class="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-navy-900 border-b border-navy-700/80 px-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <!-- Left: Hamburger + Profile -->
+      <div class="justify-self-start flex items-center gap-1">
         <button
           type="button"
           class="p-2 rounded-lg text-slate-300 hover:bg-navy-800"
@@ -37,6 +13,55 @@
           <X v-if="mobileMenuOpen" class="h-5 w-5" />
           <Menu v-else class="h-5 w-5" />
         </button>
+        <router-link
+          v-if="auth.user"
+          :to="`/members/${auth.user.id}`"
+          class="p-1 rounded-full hover:bg-navy-800 transition-colors"
+          aria-label="My profile"
+          @click="mobileMenuOpen = false"
+        >
+          <UserAvatar
+            :name="auth.user.display_name"
+            :color="auth.user.avatar_color"
+            size="sm"
+          />
+        </router-link>
+      </div>
+
+      <!-- Center: Logo + Title -->
+      <router-link
+        to="/movies"
+        class="justify-self-center flex items-center gap-2 font-bold text-base sm:text-lg text-white min-w-0 max-w-full"
+        @click="mobileMenuOpen = false"
+      >
+        <img
+          v-if="configStore.sidebarLogoUrl"
+          :src="configStore.sidebarLogoUrl"
+          :alt="configStore.sidebarHeading"
+          class="h-8 w-8 shrink-0 rounded-lg object-contain"
+        />
+        <span v-else class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white">
+          <Clapperboard class="h-4.5 w-4.5" />
+        </span>
+        <span class="truncate">{{ configStore.sidebarHeading }}</span>
+      </router-link>
+
+      <!-- Right: Notifications Bell -->
+      <div class="justify-self-end flex items-center">
+        <router-link
+          to="/notifications"
+          class="relative p-2 rounded-lg text-slate-300 hover:bg-navy-800"
+          aria-label="Notifications"
+          @click="mobileMenuOpen = false"
+        >
+          <Bell class="h-5 w-5" />
+          <span
+            v-if="notificationsStore.unreadCount > 0"
+            class="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white"
+          >
+            {{ notificationsStore.unreadCount > 9 ? '9+' : notificationsStore.unreadCount }}
+          </span>
+        </router-link>
       </div>
     </div>
 

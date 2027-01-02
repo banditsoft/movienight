@@ -48,7 +48,7 @@
       <div class="text-base font-semibold text-white">No notifications yet</div>
       <p class="text-sm text-slate-400">
         Updates will appear here based on your preferences in
-        <router-link to="/settings" class="text-brand-400 hover:text-brand-300 underline">
+        <router-link to="/settings?section=notifications" class="text-brand-500 hover:underline">
           Settings
         </router-link>.
       </p>

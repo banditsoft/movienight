@@ -89,8 +89,8 @@
         </div>
         <router-link
           v-if="auth.isAdmin"
-          to="/settings"
-          class="text-xs text-brand-400 hover:underline shrink-0"
+          to="/settings?section=admin-users"
+          class="text-xs text-brand-500 hover:underline shrink-0"
         >
           Manage all server accounts →
         </router-link>

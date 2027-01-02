@@ -79,7 +79,6 @@ function preloadPoster(url: string | null | undefined) {
   loadedPosterUrl = url
   posterReady = false
   const img = new Image()
-  img.crossOrigin = 'anonymous'
   img.onload = () => {
     if (loadedPosterUrl === url) {
       posterImg = img

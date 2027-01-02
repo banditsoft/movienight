@@ -16,15 +16,11 @@
         <router-link
           v-if="auth.user"
           :to="`/members/${auth.user.id}`"
-          class="p-1 rounded-full hover:bg-navy-800 transition-colors"
+          class="p-2 rounded-lg text-slate-300 hover:bg-navy-800"
           aria-label="My profile"
           @click="mobileMenuOpen = false"
         >
-          <UserAvatar
-            :name="auth.user.display_name"
-            :color="auth.user.avatar_color"
-            size="sm"
-          />
+          <User class="h-5 w-5" />
         </router-link>
       </div>
 
@@ -203,7 +199,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, Clapperboard, Dices, Home, LogOut, Menu, Settings, Users, X } from 'lucide-vue-next'
+import { Bell, Clapperboard, Dices, Home, LogOut, Menu, Settings, User, Users, X } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigStore } from '@/stores/config'

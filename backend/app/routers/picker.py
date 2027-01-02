@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/picker", tags=["Picker"])
 
 DEFAULT_MAX_NOMINATIONS = 1
-SPIN_DURATION_MS = 7500
+SPIN_DURATION_MS = 9100
 
 
 class PickerConnectionManager:

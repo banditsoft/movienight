@@ -32,7 +32,7 @@
         :class="{ 'opacity-50 pointer-events-none': backupBusy }"
       >
         <Upload class="h-4 w-4" />
-        <span>{{ restoringBackup ? 'Restoring...' : 'Select Backup File' }}</span>
+        <span>{{ restoringBackup ? 'Restoring...' : 'Restore Backup (.json)' }}</span>
         <input
           ref="backupFileInput"
           type="file"

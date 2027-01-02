@@ -93,37 +93,37 @@
           </div>
         </div>
 
-        <!-- Wheel + Participants/Controls grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <!-- Left: Realtime Wheel -->
-          <div class="lg:col-span-6 flex flex-col items-center space-y-4">
-            <SpinningWheel
-              :items="groupWheelItems"
-              :winner-index="activeRound.winner_index"
-              :spin-trigger="groupSpinTrigger"
-              :duration-ms="activeRound.spin_duration_ms"
-              :initial-remaining-ms="groupRemainingSpinMs"
+        <!-- Projector Stage + Participants/Controls -->
+        <div class="space-y-6">
+          <!-- Cinema Projector Stage (full width on desktop for projector + screen) -->
+          <div class="flex flex-col items-center space-y-2.5">
+            <CinemaProjector
+              :movie="activeRound.winner_movie"
+              :phase="activeRound.status === 'spinning' ? 'playing' : 'idle'"
+              :play-trigger="groupPlayTrigger"
+              :elapsed-offset-ms="groupElapsedOffsetMs"
+              :empty-message="groupEmptyMessage"
             />
-            <p class="text-xs text-slate-400 text-center max-w-sm">
+            <p class="w-full text-center text-xs text-slate-400">
               <template v-if="activeRound.status === 'spinning'">
-                Everyone is seeing this spin at the same time — drumroll!
+                Rolling tonight's feature for everyone at the same time — lights down!
               </template>
               <template v-else-if="activeRound.participants.length < 2">
                 Waiting for at least 1 more member to click <strong class="text-slate-200">Join Poll</strong>.
               </template>
               <template v-else-if="activeRound.nominations.length < 2">
-                Add at least <strong class="text-slate-200">2 nominations</strong> to enable auto-spin.
+                Add at least <strong class="text-slate-200">2 nominations</strong> before rolling.
               </template>
               <template v-else>
-                Wheel auto-spins automatically once all
+                Projector auto-rolls once all
                 <strong class="text-slate-200">{{ activeRound.participants.length }}</strong>
                 joined members click <strong class="text-slate-200">Ready</strong>.
               </template>
             </p>
           </div>
 
-          <!-- Right: Participants, Ready button, Nominations -->
-          <div class="lg:col-span-6 space-y-5">
+          <!-- Participants, Ready button, Nominations -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <!-- Ready button for joined user -->
             <div v-if="activeRound.status === 'open' && isJoined" class="rounded-xl bg-navy-900 border border-navy-700/80 p-4 space-y-2.5">
               <button
@@ -183,7 +183,7 @@
             <!-- Current Nominations -->
             <div class="space-y-2.5">
               <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider">
-                Nominations on Wheel ({{ activeRound.nominations.length }})
+                Nominated Features ({{ activeRound.nominations.length }})
               </h2>
               <div v-if="activeRound.nominations.length > 0" class="space-y-2 max-h-56 overflow-y-auto pr-1">
                 <div
@@ -353,12 +353,12 @@
         </div>
       </section>
 
-      <!-- Group Pick History -->
+      <!-- Previously Featured -->
       <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-lg font-bold text-white">Group Pick History</h2>
-            <p class="text-xs text-slate-400">Movies previously chosen by the group wheel.</p>
+            <h2 class="text-lg font-bold text-white">Previously Featured</h2>
+            <p class="text-xs text-slate-400">Movies previously revealed by the group projector.</p>
           </div>
           <span class="text-xs text-slate-400">{{ history.length }} pick{{ history.length === 1 ? '' : 's' }}</span>
         </div>
@@ -416,7 +416,17 @@
               Just for you — never changes the last group pick or group history.
             </p>
           </div>
-          <span class="text-xs text-slate-400">{{ soloPool.length }} movies in pool</span>
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border self-start sm:self-auto"
+            :class="soloPool.length === 0
+              ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+              : soloPool.length <= 2
+                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                : 'bg-navy-900 border-navy-700 text-slate-200'"
+          >
+            <Film class="h-3.5 w-3.5" />
+            {{ soloPool.length }} reel{{ soloPool.length === 1 ? '' : 's' }} queued
+          </span>
         </div>
 
         <!-- Solo filters -->
@@ -443,75 +453,75 @@
           </select>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div class="lg:col-span-6 flex flex-col items-center space-y-4">
-            <SpinningWheel
-              :items="soloWheelItems"
-              :winner-index="soloWinnerIndex"
-              :spin-trigger="soloSpinTrigger"
-              :duration-ms="7500"
-            />
-            <div class="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                :disabled="soloWheelItems.length === 0 || soloSpinning"
-                class="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
-                @click="spinSoloWheel"
-              >
-                <Dices class="h-4 w-4" />
-                {{ soloSpinning ? 'Spinning...' : 'Spin Wheel' }}
-              </button>
-              <button
-                type="button"
-                :disabled="soloPool.length === 0 || soloSpinning"
-                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 bg-navy-900 border border-navy-700 text-slate-200 hover:text-white hover:bg-navy-800 text-sm font-medium disabled:opacity-50"
-                @click="quickSoloPick"
-              >
-                <Shuffle class="h-4 w-4" />
-                Quick Pick
-              </button>
-            </div>
+        <div class="space-y-5">
+          <CinemaProjector
+            :movie="soloWinner"
+            :phase="soloPhase"
+            :play-trigger="soloPlayTrigger"
+            :empty-message="soloPool.length === 0
+              ? 'No reels matching filters'
+              : `${soloPool.length} reel${soloPool.length === 1 ? '' : 's'} queued`"
+            @revealed="onSoloRevealed"
+          />
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              :disabled="soloPool.length === 0 || soloPlaying"
+              class="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+              @click="rollSoloFeature"
+            >
+              <Play class="h-4 w-4" />
+              {{ soloPlaying ? 'Rolling...' : 'Roll Feature' }}
+            </button>
+            <button
+              type="button"
+              :disabled="soloPool.length === 0 || soloPlaying"
+              class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 bg-navy-900 border border-navy-700 text-slate-200 hover:text-white hover:bg-navy-800 text-sm font-medium disabled:opacity-50"
+              @click="quickSoloPick"
+            >
+              <Shuffle class="h-4 w-4" />
+              Quick Pick
+            </button>
           </div>
 
-          <div class="lg:col-span-6">
-            <div v-if="soloWinner && !soloSpinning" class="rounded-2xl bg-navy-900 border border-amber-500/35 p-5 flex gap-4 items-start">
-              <div class="w-24 shrink-0 aspect-[2/3] rounded-lg overflow-hidden bg-navy-800 flex items-center justify-center">
-                <img v-if="soloWinner.poster_url" :src="soloWinner.poster_url" :alt="soloWinner.title" class="h-full w-full object-cover" />
-                <Film v-else class="h-6 w-6 text-slate-500" />
+          <div v-if="soloWinner && !soloPlaying" class="rounded-2xl bg-navy-900 border border-amber-500/35 p-5 flex gap-4 items-start">
+            <div class="w-24 shrink-0 aspect-[2/3] rounded-lg overflow-hidden bg-navy-800 flex items-center justify-center">
+              <img v-if="soloWinner.poster_url" :src="soloWinner.poster_url" :alt="soloWinner.title" class="h-full w-full object-cover" />
+              <Film v-else class="h-6 w-6 text-slate-500" />
+            </div>
+            <div class="flex-1 min-w-0 space-y-2">
+              <div class="inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
+                <Trophy class="h-3.5 w-3.5" />
+                Your Pick
               </div>
-              <div class="flex-1 min-w-0 space-y-2">
-                <div class="inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
-                  <Trophy class="h-3.5 w-3.5" />
-                  Your Pick
-                </div>
-                <h3 class="text-xl font-bold text-white leading-tight">
-                  {{ soloWinner.title }}
-                  <span v-if="soloWinner.release_year" class="text-slate-400 font-normal">({{ soloWinner.release_year }})</span>
-                </h3>
-                <div class="text-xs text-slate-400 flex flex-wrap gap-2">
-                  <span v-if="soloWinner.runtime">{{ soloWinner.runtime }}m</span>
-                  <span v-if="soloWinner.genres.length">{{ soloWinner.genres.slice(0, 3).join(', ') }}</span>
-                </div>
-                <div class="pt-2 flex flex-wrap gap-2">
-                  <router-link
-                    :to="`/movies/${soloWinner.id}`"
-                    class="px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold"
-                  >
-                    Open Movie
-                  </router-link>
-                  <button
-                    type="button"
-                    class="px-3.5 py-1.5 rounded-lg border border-navy-700 text-slate-300 hover:text-white text-xs"
-                    @click="spinSoloWheel"
-                  >
-                    Spin Again
-                  </button>
-                </div>
+              <h3 class="text-xl font-bold text-white leading-tight">
+                {{ soloWinner.title }}
+                <span v-if="soloWinner.release_year" class="text-slate-400 font-normal">({{ soloWinner.release_year }})</span>
+              </h3>
+              <div class="text-xs text-slate-400 flex flex-wrap gap-2">
+                <span v-if="soloWinner.runtime">{{ soloWinner.runtime }}m</span>
+                <span v-if="soloWinner.genres.length">{{ soloWinner.genres.slice(0, 3).join(', ') }}</span>
+              </div>
+              <div class="pt-2 flex flex-wrap gap-2">
+                <router-link
+                  :to="`/movies/${soloWinner.id}`"
+                  class="px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold"
+                >
+                  Open Movie
+                </router-link>
+                <button
+                  type="button"
+                  class="px-3.5 py-1.5 rounded-lg border border-navy-700 text-slate-300 hover:text-white text-xs"
+                  @click="rollSoloFeature"
+                >
+                  Roll Again
+                </button>
               </div>
             </div>
-            <div v-else class="rounded-2xl bg-navy-900 border border-navy-700/70 p-8 text-center text-sm text-slate-400">
-              {{ soloSpinning ? 'Picking your movie...' : 'Hit Spin Wheel or Quick Pick to choose a movie just for you.' }}
-            </div>
+          </div>
+          <div v-else class="rounded-2xl bg-navy-900 border border-navy-700/70 p-6 text-center text-sm text-slate-400">
+            {{ soloPlaying ? 'Cueing up your feature...' : 'Hit Roll Feature for the full cinema countdown, or Quick Pick for an instant reveal.' }}
           </div>
         </div>
       </section>
@@ -538,7 +548,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-vue-next'
-import SpinningWheel, { type WheelSliceItem } from '@/components/SpinningWheel.vue'
+import CinemaProjector from '@/components/CinemaProjector.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -578,9 +588,9 @@ let finalizeTimer: number | null = null
 let fallbackPollTimer: number | null = null
 let unmounted = false
 
-// Wheel trigger tracking for group spin
-const groupSpinTrigger = ref(0)
-const groupRemainingSpinMs = ref<number | null>(null)
+// Projector playback state for group poll
+const groupPlayTrigger = ref(0)
+const groupElapsedOffsetMs = ref(0)
 let lastSpunRoundId: number | null = null
 
 // Shared movies catalog (for nominating and solo mode)
@@ -594,10 +604,9 @@ const soloUnwatchedOnly = ref(true)
 const soloGenre = ref('')
 const soloMaxRuntime = ref(0)
 const soloWinner = ref<MovieSummary | null>(null)
-const soloWinnerIndex = ref<number | null>(null)
-const soloSpinTrigger = ref(0)
-const soloSpinning = ref(false)
-let soloSpinTimer: number | null = null
+const soloPlayTrigger = ref(0)
+const soloPlaying = ref(false)
+const soloPhase = ref<'idle' | 'playing' | 'revealed'>('idle')
 
 const activeRound = computed(() => pickerState.value?.active_round || null)
 const lastWinner = computed(() => pickerState.value?.last_completed_round || null)
@@ -616,15 +625,11 @@ const myNominations = computed(() => {
   return activeRound.value.nominations.filter((n) => n.user.id === auth.user?.id)
 })
 
-const groupWheelItems = computed<WheelSliceItem[]>(() => {
-  if (!activeRound.value) return []
-  return activeRound.value.nominations.map((nom, idx) => ({
-    key: nom.id,
-    label: nom.movie.title,
-    sublabel: nom.user.display_name,
-    color: slicePalette[idx % slicePalette.length],
-    posterUrl: nom.movie.poster_url,
-  }))
+const groupEmptyMessage = computed(() => {
+  if (!activeRound.value) return 'Waiting to roll'
+  const n = activeRound.value.nominations.length
+  if (n === 0) return 'Waiting for nominations...'
+  return `${n} feature${n === 1 ? '' : 's'} nominated`
 })
 
 const nominateCandidates = computed(() => {
@@ -654,15 +659,6 @@ const soloPool = computed(() =>
   })
 )
 
-const soloWheelItems = computed<WheelSliceItem[]>(() =>
-  soloPool.value.slice(0, 16).map((m, idx) => ({
-    key: m.id,
-    label: m.title,
-    color: slicePalette[idx % slicePalette.length],
-    posterUrl: m.poster_url,
-  }))
-)
-
 function formatDate(iso: string): string {
   const d = new Date(iso.endsWith('Z') ? iso : `${iso}Z`)
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -672,8 +668,9 @@ function applyState(state: PickerStateResponse) {
   pickerState.value = state
   const rnd = state.active_round
 
-  if (rnd && rnd.status === 'spinning' && rnd.winner_index !== null && lastSpunRoundId !== rnd.id) {
+  if (rnd && rnd.status === 'spinning' && rnd.winner_movie && lastSpunRoundId !== rnd.id) {
     lastSpunRoundId = rnd.id
+    let elapsedOffset = 0
     let remaining = rnd.spin_duration_ms
     if (rnd.spin_started_at) {
       const startedMs = new Date(
@@ -682,15 +679,17 @@ function applyState(state: PickerStateResponse) {
       const serverMs = new Date(
         state.server_time.endsWith('Z') ? state.server_time : `${state.server_time}Z`
       ).getTime()
-      remaining = Math.max(400, rnd.spin_duration_ms - Math.max(0, serverMs - startedMs))
+      elapsedOffset = Math.max(0, serverMs - startedMs)
+      remaining = Math.max(400, rnd.spin_duration_ms - elapsedOffset)
     }
-    groupRemainingSpinMs.value = remaining
-    groupSpinTrigger.value += 1
+    groupElapsedOffsetMs.value = elapsedOffset
+    groupPlayTrigger.value += 1
 
     if (finalizeTimer) window.clearTimeout(finalizeTimer)
+    // Wait until focus pull completes (~1.9s after pre-reveal blackout) before switching to completed hero card
     finalizeTimer = window.setTimeout(() => {
       void fetchState()
-    }, remaining + 250)
+    }, remaining + 2200)
   } else if (!rnd) {
     lastSpunRoundId = null
   }
@@ -832,18 +831,19 @@ async function deleteHistoryEntry(roundId: number, title: string) {
   toast.info('History entry removed')
 }
 
-function spinSoloWheel() {
-  const pool = soloPool.value.slice(0, 16)
-  if (pool.length === 0 || soloSpinning.value) return
+function rollSoloFeature() {
+  const pool = soloPool.value
+  if (pool.length === 0 || soloPlaying.value) return
   const idx = Math.floor(Math.random() * pool.length)
   soloWinner.value = pool[idx]
-  soloWinnerIndex.value = idx
-  soloSpinning.value = true
-  soloSpinTrigger.value += 1
-  if (soloSpinTimer) window.clearTimeout(soloSpinTimer)
-  soloSpinTimer = window.setTimeout(() => {
-    soloSpinning.value = false
-  }, 7600)
+  soloPlaying.value = true
+  soloPhase.value = 'playing'
+  soloPlayTrigger.value += 1
+}
+
+function onSoloRevealed() {
+  soloPlaying.value = false
+  soloPhase.value = 'revealed'
 }
 
 function quickSoloPick() {
@@ -851,6 +851,8 @@ function quickSoloPick() {
   if (pool.length === 0) return
   const idx = Math.floor(Math.random() * pool.length)
   soloWinner.value = pool[idx]
+  soloPlaying.value = false
+  soloPhase.value = 'revealed'
 }
 
 function handleVisibilityChange() {
@@ -901,7 +903,6 @@ onUnmounted(() => {
   if (pingTimer) window.clearInterval(pingTimer)
   if (finalizeTimer) window.clearTimeout(finalizeTimer)
   if (fallbackPollTimer) window.clearInterval(fallbackPollTimer)
-  if (soloSpinTimer) window.clearTimeout(soloSpinTimer)
   ws?.close()
 })
 </script>

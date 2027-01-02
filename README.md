@@ -1,12 +1,12 @@
 # Movie Night
 
-A self-hosted app for you and your friends to run a movie club together. Build a shared watchlist, track what you've seen, leave spoiler-free ratings and short reviews, and spin the wheel to pick what to watch next.
+A self-hosted app for you and your friends to run movie groups together. Build a shared watchlist, suggest films, track what you've seen, leave spoiler-free ratings and short reviews, and roll the vintage cinema projector to pick what to watch next.
 
 ## Screenshots
 
-| Shared Movie List | Movie Details & Blind Ratings |
+| Watchlist | Movie Details & Blind Ratings |
 | :---: | :---: |
-| ![Shared Movie List](docs/screenshots/movies-list.png) | ![Movie Details & Blind Ratings](docs/screenshots/movie-detail.png) |
+| ![Watchlist](docs/screenshots/movies-list.png) | ![Movie Details & Blind Ratings](docs/screenshots/movie-detail.png) |
 
 | Feature Film |
 | :---: |
@@ -14,23 +14,26 @@ A self-hosted app for you and your friends to run a movie club together. Build a
 
 ## Core Features
 
-- **Shared watchlist:** Search movies via the TMDB API to auto-populate metadata, or add them manually. Filter by watched or unwatched, and search by title, genre, year, or member.
-- **Feature Film:** Nominate movies in a live group poll and auto-spin the wheel when everyone is ready, or do a solo spin.
-- **Friends-only:** Keep your club private with one-time invite links, simple member controls, and live online status in the sidebar.
-- **Notifications:** In-app notification feed with unread badges, optional Web Push alerts (PWA), and per-user preferences — always blind-rating safe.
-- **Member profiles:** Profile pages showing each member's activity, watched list, ratings, and reviews.
+- **Watchlist & film suggestions:** Search via the TMDB API to auto-populate metadata or suggest a film manually. Filter by watched or unwatched, and search by title, genre, year, or member.
+- **Multi-group support:** Host multiple isolated groups (e.g. Friends, Family) on a single server, each with its own watchlist, members, Group Admin permissions, and optional uploaded group logo (with light/dark backing options).
+- **Feature Film:** Nominate movies in a live group poll with a vintage 35mm cinema projector, curtains, SMPTE `8 → 2` countdown, and focus-pull reveal — or roll a solo feature with filtered reel counts.
+- **Friends-only invites:** Keep groups private with one-time invite links, persisted email delivery status & resend controls, automatic in-app notifications for existing members invited to a new group, and live online status.
+- **Notifications:** In-app notification feed with unread badges, optional Web Push alerts (PWA), Android app background polling, and per-user preferences — always blind-rating safe.
+- **Member profiles:** Profile pages showing each member's group-scoped activity, watched list, ratings, and reviews.
 - **Spoiler-free ratings & quick reviews:** Blind 1–10 ratings (hidden until you rate) plus short reviews of up to 140 characters.
 - **Personal watch history:** Mark movies as watched or skipped without affecting anyone else's list.
-- **Themes & appearance:** Customize your avatar color, theme (light, dark, or system), and accent color.
-- **Backup & restore:** Export your movie list or run a full admin backup and restore from Settings.
-- **Custom branding & email:** Optional custom app branding and SMTP support for invite and password reset emails (using your own mail relay).
+- **Themes & appearance:** Customize your avatar color, theme (light, dark, or system), preset or custom hex accent color, and page size.
+- **Backup & restore:** Export/import a group's movie list (`.json`) or run a full Server Admin database backup and restore from Settings.
+- **Email (SMTP):** Optional SMTP relay support for tailored new/existing user invite emails and password reset links.
 
 ## Installation
 
 See the **[Installation & Technical Guide](docs/INSTALLATION.md)** for Docker setup, first-run configuration, backup & restore, running tests, and deployment notes.
 
+For the companion Android app, see **[android/README.md](android/README.md)**.
+
 ## Tech Stack
 
-- **Backend:** FastAPI, SQLModel, PostgreSQL, Alembic
+- **Backend:** FastAPI, SQLModel, PostgreSQL, Alembic, Pillow
 - **Frontend:** Vue 3, TypeScript, Pinia, Tailwind CSS
 - **Deployment:** Docker Compose

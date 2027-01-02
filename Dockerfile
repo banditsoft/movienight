@@ -23,7 +23,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=frontend-build /frontend/dist ./static
 
-RUN chmod +x /app/start.sh
+RUN chmod +x /app/start.sh \
+    && useradd --system --uid 1000 --no-create-home appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
 
 EXPOSE 8000
 

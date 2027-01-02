@@ -652,3 +652,35 @@ def test_admin_delete_member(client: TestClient, admin_user: User):
     # Search by "deleted user" finds the movie
     search = client.get("/api/movies?search=deleted%20user", headers=alex).json()
     assert any(m["id"] == movie_id for m in search["items"])
+
+
+def test_rate_limiter_proxy_trust_and_bucket_pruning():
+    from collections import deque
+    from app.main import (
+        _RATE_LIMIT_MAX_BUCKETS,
+        _is_trusted_proxy_peer,
+        _prune_rate_limit_buckets,
+        _rate_limit_buckets,
+    )
+
+    assert _is_trusted_proxy_peer("127.0.0.1") is True
+    assert _is_trusted_proxy_peer("172.18.0.2") is True
+    assert _is_trusted_proxy_peer("10.0.0.5") is True
+    assert _is_trusted_proxy_peer("::1") is True
+    assert _is_trusted_proxy_peer("8.8.8.8") is False
+    assert _is_trusted_proxy_peer("testclient") is False
+
+    _rate_limit_buckets.clear()
+    _rate_limit_buckets["1.1.1.1"] = deque([10.0])  # stale
+    _rate_limit_buckets["2.2.2.2"] = deque([100.0])  # fresh
+    _prune_rate_limit_buckets(cutoff=50.0)
+    assert "1.1.1.1" not in _rate_limit_buckets
+    assert "2.2.2.2" in _rate_limit_buckets
+
+    # Active flood beyond max buckets evicts oldest entries
+    _rate_limit_buckets.clear()
+    for i in range(_RATE_LIMIT_MAX_BUCKETS + 5):
+        _rate_limit_buckets[f"10.0.{i // 256}.{i % 256}"] = deque([100.0 + i])
+    _prune_rate_limit_buckets(cutoff=50.0)
+    assert len(_rate_limit_buckets) < _RATE_LIMIT_MAX_BUCKETS
+    assert "10.0.0.0" not in _rate_limit_buckets

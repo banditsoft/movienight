@@ -1,8 +1,8 @@
 # Movie Night
 ## Project Requirements and Technical Specification
 
-**Document version:** 2.8
-**Last updated:** 30 December 2026
+**Document version:** 2.9
+**Last updated:** 2 January 2027
 
 ---
 
@@ -306,11 +306,11 @@ Application security measures:
 - Auto-generated persistent `SECRET_KEY` and VAPID key pair stored in PostgreSQL (`app_secrets`) when env overrides are unset; env vars always take precedence
 - SQL injection prevention (parameterized queries via SQLModel/SQLAlchemy)
 - Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`)
-- In-memory rate limiting (20 requests / 60s window per IP) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, `/api/auth/reset-password*`, and `/api/invites/validate/*` (uses `X-Forwarded-For` when present; assumes deployment behind a trusted reverse proxy)
+- In-memory rate limiting (20 requests / 60s window per IP, bounded to 4,096 tracked IP buckets with automatic eviction of stale entries) on `/api/auth/login`, `/api/auth/register`, `/api/auth/setup`, `/api/auth/reset-password*`, `/api/auth/forgot-password`, and `/api/invites/validate/*` (trusts `X-Forwarded-For` only when the direct peer is a private/loopback/link-local reverse proxy)
 - CSRF mitigation via bearer JWT in the `Authorization` header rather than ambient cookies
 
 ### Access Control
-- JWT token authentication (`Authorization: Bearer`, stored client-side in `localStorage`)
+- JWT token authentication via `PyJWT` (`Authorization: Bearer`, stored client-side in `localStorage`)
 - Role-based access control (member vs. admin)
 - Token expiration enforcement (default 30 days, configurable in **Settings → Admin → Sessions**) and force-logout revocation via `tokens_valid_after`
 - HttpOnly/Secure cookie-based auth (future hardening option)
@@ -341,7 +341,7 @@ Docker Compose deployment configuration:
 
 ### Services
 - PostgreSQL 16 database (`movienight_db`, named Docker volume `movienight_db_data`)
-- Consolidated `movienight` container using the prebuilt image from GitHub Container Registry (built from the root multi-stage `Dockerfile`: `node:20-alpine` frontend build → `python:3.12-slim` FastAPI/uvicorn serving both `/api/*` and the compiled Vue 3 SPA on container port `8000`, mapped to host `${PORT:-3001}:8000`; published via GitHub Actions on pushes to `main` and `v*` tags)
+- Consolidated `movienight` container using the prebuilt image from GitHub Container Registry (built from the root multi-stage `Dockerfile`: `node:20-alpine` frontend build → `python:3.12-slim` running as non-root `appuser` with FastAPI/uvicorn serving both `/api/*` and the compiled Vue 3 SPA on container port `8000`, mapped to host `${PORT:-3001}:8000`; published via GitHub Actions on pushes to `main` and `v*` tags)
 - Automatic Alembic migrations (`alembic upgrade head`) run in `backend/start.sh` on container startup
 - Redis cache (optional, not currently included)
 

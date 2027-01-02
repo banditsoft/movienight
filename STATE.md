@@ -17,7 +17,8 @@
 - [x] Remove unused `frontend/src/stores/user.ts` and stale `frontend/src/README.md`
 - [x] Add UI for editing movie metadata (admin-only modal in `MovieDetailView.vue`; `PUT /api/movies/{id}` restricted to admins and supports clearing optional fields)
 - [x] Add basic admin user management (enable/disable user, permanently delete user with `Deleted User` placeholder via Alembic `007_nullable_owner_fks`, promote/demote admin role, single-use 24h password reset links)
-- [ ] Clean up local ignored artifacts (`movienight.tar`, `data/db/`) when no longer needed
+- [x] Add `LICENSE` (GNU AGPLv3), migrate JWT library from `python-jose` to `PyJWT`, harden auth rate limiter (`X-Forwarded-For` trusted only from private/loopback proxy peers + bounded IP bucket eviction), run Docker container as non-root `appuser`, and remove stale `README.md.bak`
+- [x] Clean up local ignored artifacts (`movienight.tar`, `data/db/`) when no longer needed
 
 #### Notifications (Stage 6)
 - [x] In-app notifications (`notifications` table, Alembic `003_notifications`, `/notifications` view, sidebar/mobile unread badges, triggers wired to `user_settings` toggles; blind-rating safe)

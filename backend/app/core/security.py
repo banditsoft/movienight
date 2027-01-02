@@ -5,7 +5,8 @@ from typing import Optional
 import bcrypt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import InvalidTokenError
 from sqlmodel import Session
 
 from app.core.config import get_settings
@@ -52,7 +53,7 @@ def decode_access_token_payload(token: str) -> Optional[dict]:
         if payload.get("sub") is None:
             return None
         return payload
-    except (JWTError, ValueError, TypeError):
+    except (InvalidTokenError, ValueError, TypeError):
         return None
 
 

@@ -1,4 +1,5 @@
 """Movie Night - FastAPI entry point."""
+import ipaddress
 import logging
 import re
 import time
@@ -47,15 +48,44 @@ app = FastAPI(
 _RATE_LIMIT_PATTERN = re.compile(r"^/api/(auth/(login|register|setup|reset-password|forgot-password)|invites/validate/)")
 _RATE_LIMIT_MAX_REQUESTS = 20
 _RATE_LIMIT_WINDOW_SECONDS = 60.0
+_RATE_LIMIT_MAX_BUCKETS = 4096
 _rate_limit_buckets: dict[str, deque[float]] = defaultdict(deque)
 _rate_limit_lock = Lock()
 
 
+def _is_trusted_proxy_peer(host: str) -> bool:
+    """Only trust X-Forwarded-For when the direct peer is a private/loopback proxy."""
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return addr.is_private or addr.is_loopback or addr.is_link_local
+
+
 def _client_ip(request: Request) -> str:
+    peer = request.client.host if request.client else "unknown"
     forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    if forwarded and _is_trusted_proxy_peer(peer):
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return peer
+
+
+def _prune_rate_limit_buckets(cutoff: float) -> None:
+    """Evict expired IP buckets to keep in-memory rate limiter state bounded."""
+    stale_ips = [ip for ip, bucket in _rate_limit_buckets.items() if not bucket or bucket[-1] < cutoff]
+    for ip in stale_ips:
+        del _rate_limit_buckets[ip]
+    if len(_rate_limit_buckets) >= _RATE_LIMIT_MAX_BUCKETS:
+        # Still full under an active distributed flood: drop the oldest-activity buckets
+        overflow = len(_rate_limit_buckets) - _RATE_LIMIT_MAX_BUCKETS + 1
+        oldest_ips = sorted(
+            _rate_limit_buckets.keys(),
+            key=lambda ip: _rate_limit_buckets[ip][-1] if _rate_limit_buckets[ip] else 0.0,
+        )[:overflow]
+        for ip in oldest_ips:
+            del _rate_limit_buckets[ip]
 
 
 @app.middleware("http")
@@ -64,8 +94,10 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
         ip = _client_ip(request)
         now = time.monotonic()
         with _rate_limit_lock:
-            bucket = _rate_limit_buckets[ip]
             cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
+            if ip not in _rate_limit_buckets and len(_rate_limit_buckets) >= _RATE_LIMIT_MAX_BUCKETS:
+                _prune_rate_limit_buckets(cutoff)
+            bucket = _rate_limit_buckets[ip]
             while bucket and bucket[0] < cutoff:
                 bucket.popleft()
             if len(bucket) >= _RATE_LIMIT_MAX_REQUESTS:

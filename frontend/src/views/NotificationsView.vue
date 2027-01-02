@@ -107,7 +107,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Bell, CheckCheck, Clapperboard, MessageSquare, Star, Trash2 } from 'lucide-vue-next'
+import { Bell, CheckCheck, Clapperboard, MessageSquare, Star, Trash2, UserPlus } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { extractApiError } from '@/services/api'
 import { useGroupsStore } from '@/stores/groups'
@@ -124,6 +124,7 @@ function iconForType(type: string) {
   if (type === 'new_movie') return Clapperboard
   if (type === 'new_rating') return Star
   if (type === 'new_review') return MessageSquare
+  if (type === 'group_invite') return UserPlus
   return Bell
 }
 

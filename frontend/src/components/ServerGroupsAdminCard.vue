@@ -3,7 +3,7 @@
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
       <div>
         <div class="flex items-center gap-2.5">
-          <h2 class="text-lg font-bold text-white">Movie Groups</h2>
+          <h2 class="text-lg font-bold text-white">Groups</h2>
           <span
             v-if="allGroups.length > 0"
             class="px-2 py-0.5 rounded-full bg-navy-800 border border-navy-700 text-[11px] font-semibold text-slate-300"
@@ -161,7 +161,7 @@
       v-else
       class="rounded-xl border border-dashed border-navy-700 bg-navy-900/40 p-6 text-center space-y-3"
     >
-      <p class="text-sm text-slate-400">No movie groups exist on this server yet.</p>
+      <p class="text-sm text-slate-400">No groups exist on this server yet.</p>
       <button
         type="button"
         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold"
@@ -288,7 +288,7 @@
               from it.
             </p>
             <p class="text-xs text-emerald-300/90 mt-2">
-              User accounts and other movie groups will NOT be deleted.
+              User accounts and other groups will NOT be deleted.
             </p>
           </div>
         </div>

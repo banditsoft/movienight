@@ -265,27 +265,54 @@
               <td class="px-4 py-3 text-white font-medium">{{ inv.display_name || '—' }}</td>
               <td class="px-4 py-3 text-slate-300">{{ inv.email || '—' }}</td>
               <td class="px-4 py-3">
-                <span
-                  v-if="inv.is_used"
-                  class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-medium"
-                >
-                  Used
-                </span>
-                <span
-                  v-else-if="inv.is_expired"
-                  class="px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-400 text-xs font-medium"
-                >
-                  Expired
-                </span>
-                <span
-                  v-else
-                  class="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-500 text-xs font-medium"
-                >
-                  Pending
-                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    v-if="inv.is_used"
+                    class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-medium"
+                  >
+                    Used
+                  </span>
+                  <span
+                    v-else-if="inv.is_expired"
+                    class="px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-400 text-xs font-medium"
+                  >
+                    Expired
+                  </span>
+                  <span
+                    v-else
+                    class="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-500 text-xs font-medium"
+                  >
+                    Pending
+                  </span>
+
+                  <span
+                    v-if="inv.email_sent"
+                    :title="inv.email_sent_at ? `Emailed ${formatDate(inv.email_sent_at)}` : 'Email sent'"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 text-xs font-medium"
+                  >
+                    <MailCheck class="h-3 w-3" />
+                    Emailed
+                  </span>
+                  <span
+                    v-else-if="inv.email && !inv.is_used && !inv.is_expired"
+                    title="Invite email was not sent — copy the link or send it once SMTP is configured"
+                    class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-xs font-medium"
+                  >
+                    Not emailed
+                  </span>
+                </div>
               </td>
               <td class="px-4 py-3 text-xs text-slate-400">{{ formatDate(inv.expires_at) }}</td>
-              <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+              <td class="px-4 py-3 text-right space-x-2.5 whitespace-nowrap">
+                <button
+                  v-if="!inv.is_used && !inv.is_expired && inv.email && configStore.emailEnabled"
+                  type="button"
+                  :disabled="resendingInviteId === inv.id"
+                  class="text-xs text-sky-400 hover:underline font-medium disabled:opacity-50"
+                  @click="resendInvite(inv)"
+                >
+                  {{ resendingInviteId === inv.id ? 'Sending...' : inv.email_sent ? 'Resend' : 'Send Email' }}
+                </button>
                 <button
                   v-if="!inv.is_used && !inv.is_expired"
                   type="button"
@@ -313,9 +340,11 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { MailCheck } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
+import { useConfigStore } from '@/stores/config'
 import { useGroupsStore } from '@/stores/groups'
 import { useMembersStore } from '@/stores/members'
 import { useToastStore } from '@/stores/toast'
@@ -323,6 +352,7 @@ import type { Invite, Member, ServerUser } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 
 const auth = useAuthStore()
+const configStore = useConfigStore()
 const groupsStore = useGroupsStore()
 const membersStore = useMembersStore()
 const toast = useToastStore()
@@ -331,6 +361,7 @@ const invites = ref<Invite[]>([])
 const inviteDisplayName = ref('')
 const inviteEmail = ref('')
 const creatingInvite = ref(false)
+const resendingInviteId = ref<number | null>(null)
 const togglingRoleMemberId = ref<number | null>(null)
 const removingMemberId = ref<number | null>(null)
 
@@ -399,7 +430,7 @@ async function removeFromGroup(member: Member) {
   const gid = groupsStore.activeGroupId
   if (!gid) return
   const confirmed = window.confirm(
-    `Remove "${member.display_name}" from "${groupsStore.activeGroup?.name}"? Their account and other movie groups will remain untouched.`
+    `Remove "${member.display_name}" from "${groupsStore.activeGroup?.name}"? Their account and other groups will remain untouched.`
   )
   if (!confirmed) return
 
@@ -452,6 +483,19 @@ async function createInvite() {
     toast.error(extractApiError(err, 'Failed to create invite'))
   } finally {
     creatingInvite.value = false
+  }
+}
+
+async function resendInvite(inv: Invite) {
+  resendingInviteId.value = inv.id
+  try {
+    const { data } = await api.post<Invite>(`/invites/${inv.id}/resend`)
+    invites.value = invites.value.map((item) => (item.id === data.id ? data : item))
+    toast.success(`Invite email sent to ${data.email}`)
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to send invite email'))
+  } finally {
+    resendingInviteId.value = null
   }
 }
 

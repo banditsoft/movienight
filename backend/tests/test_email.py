@@ -199,3 +199,119 @@ def test_forgot_password_flow_and_public_config_flag(client: TestClient, session
     # Email is only sent for the real active account
     assert mock_server.send_message.call_count == 1
 
+
+def test_invite_email_status_persists_and_resend(client: TestClient, admin_user):
+    headers = login_headers(client, "admin@movienight.local", "adminpass123")
+
+    # Create invite while SMTP is unconfigured -> persisted email_sent is False
+    inv_resp = client.post(
+        "/api/invites",
+        headers=headers,
+        json={"display_name": "Riley", "email": "riley@example.com"},
+    )
+    assert inv_resp.status_code == 201
+    inv_id = inv_resp.json()["id"]
+    assert inv_resp.json()["email_sent"] is False
+    assert inv_resp.json()["email_sent_at"] is None
+
+    # Resend fails cleanly when SMTP is not configured
+    assert client.post(f"/api/invites/{inv_id}/resend", headers=headers).status_code == 400
+
+    # Configure SMTP and resend
+    _configure_smtp(client, headers)
+    mock_server = MagicMock()
+    mock_smtp_cls = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = mock_server
+
+    with patch("app.services.email.smtplib.SMTP", mock_smtp_cls):
+        resend_resp = client.post(f"/api/invites/{inv_id}/resend", headers=headers)
+        assert resend_resp.status_code == 200, resend_resp.text
+        assert resend_resp.json()["email_sent"] is True
+        assert resend_resp.json()["email_sent_at"] is not None
+
+    # Subsequent GET /api/invites persists email_sent=True
+    listed = client.get("/api/invites", headers=headers).json()
+    matched = next(i for i in listed if i["id"] == inv_id)
+    assert matched["email_sent"] is True
+    assert matched["email_sent_at"] is not None
+    assert mock_server.send_message.call_count == 1
+
+    # Link-only invite without an email address cannot be resent
+    no_email = client.post(
+        "/api/invites",
+        headers=headers,
+        json={"display_name": "Casey"},
+    )
+    assert no_email.status_code == 201
+    assert client.post(f"/api/invites/{no_email.json()['id']}/resend", headers=headers).status_code == 400
+
+
+def test_existing_user_invite_email_notification_and_validation(
+    client: TestClient, session: Session, admin_user
+):
+    member = _create_member(session)
+    admin_headers = login_headers(client, "admin@movienight.local", "adminpass123")
+    member_headers = login_headers(client, member.email, "memberpass123")
+    _configure_smtp(client, admin_headers)
+
+    # Create a second group where member is not yet enrolled
+    grp = client.post("/api/groups", headers=admin_headers, json={"name": "Cinema Club"})
+    assert grp.status_code == 201
+    grp_id = grp.json()["id"]
+    grp_headers = {**admin_headers, "X-Group-Id": str(grp_id)}
+
+    sent_messages = []
+    mock_server = MagicMock()
+    mock_server.send_message.side_effect = lambda msg: sent_messages.append(msg)
+    mock_smtp_cls = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = mock_server
+
+    with patch("app.services.email.smtplib.SMTP", mock_smtp_cls):
+        # 1. Existing user invite -> tailored email + account_exists=True + in-app notification
+        ex_resp = client.post(
+            "/api/invites",
+            headers=grp_headers,
+            json={"display_name": "Taylor", "email": member.email},
+        )
+        assert ex_resp.status_code == 201
+        ex_token = ex_resp.json()["token"]
+
+        # 2. New user invite -> new-account email + account_exists=False
+        new_resp = client.post(
+            "/api/invites",
+            headers=grp_headers,
+            json={"display_name": "Sam", "email": "brandnew@example.com"},
+        )
+        assert new_resp.status_code == 201
+        new_token = new_resp.json()["token"]
+
+    assert len(sent_messages) == 2
+    assert "check Notifications in the app" in sent_messages[0].get_content()
+    assert "Create your account using this one-time link" in sent_messages[1].get_content()
+
+    # Validate tokens
+    val_ex = client.get(f"/api/invites/validate/{ex_token}")
+    assert val_ex.status_code == 200
+    assert val_ex.json()["valid"] is True
+    assert val_ex.json()["account_exists"] is True
+
+    val_new = client.get(f"/api/invites/validate/{new_token}")
+    assert val_new.status_code == 200
+    assert val_new.json()["valid"] is True
+    assert val_new.json()["account_exists"] is False
+
+    # Existing user received an in-app group_invite notification
+    notifs = client.get("/api/notifications", headers=member_headers).json()["items"]
+    invite_notifs = [n for n in notifs if n["type"] == "group_invite"]
+    assert len(invite_notifs) == 1
+    assert invite_notifs[0]["link"] == f"/register?token={ex_token}"
+    assert "Cinema Club" in invite_notifs[0]["body"]
+
+    # Accepting the invite removes the pending invite notification
+    acc = client.post("/api/invites/accept", headers=member_headers, json={"token": ex_token})
+    assert acc.status_code == 200
+    notifs_after = client.get("/api/notifications", headers=member_headers).json()["items"]
+    assert not any(n["type"] == "group_invite" for n in notifs_after)
+
+
+

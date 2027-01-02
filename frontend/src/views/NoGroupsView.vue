@@ -5,25 +5,25 @@
         <Film class="h-7 w-7" />
       </span>
       <div>
-        <h1 class="text-2xl font-bold text-white">No Movie Groups Yet</h1>
+        <h1 class="text-2xl font-bold text-white">No Groups Yet</h1>
         <p class="text-sm text-slate-400 mt-1.5">
           <template v-if="auth.isAdmin">
-            Create a movie group below to start adding movies and members, or accept an invite link.
+            Create a group below to start adding movies and members, or accept an invite link.
           </template>
           <template v-else>
-            You aren't a member of any movie groups right now. Ask a group admin for an invite link or paste an invite token below.
+            You aren't a member of any groups right now. Ask a group admin for an invite link or paste an invite token below.
           </template>
         </p>
       </div>
     </div>
 
-    <!-- Server Admin: Create Movie Group directly -->
+    <!-- Server Admin: Create Group directly -->
     <section
       v-if="auth.isAdmin"
       class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4"
     >
       <div>
-        <h2 class="text-lg font-bold text-white">Create a Movie Group</h2>
+        <h2 class="text-lg font-bold text-white">Create a Group</h2>
         <p class="text-xs text-slate-400 mt-0.5">
           Spin up a new club (e.g. Friends or Family). You can add existing users or send invite links right after.
         </p>

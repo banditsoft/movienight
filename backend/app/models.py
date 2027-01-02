@@ -78,6 +78,7 @@ class Invite(SQLModel, table=True):
     expires_at: datetime
     used_at: Optional[datetime] = Field(default=None)
     used_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    email_sent_at: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow)
 
 

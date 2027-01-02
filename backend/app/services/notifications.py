@@ -137,7 +137,7 @@ def _dispatch(
     group_id: Optional[int],
     recipient_ids: List[int],
     actor_user_id: int,
-    movie_id: int,
+    movie_id: Optional[int],
     notif_type: str,
     title: str,
     body: str,
@@ -164,13 +164,14 @@ def _dispatch(
         )
     session.commit()
 
+    tag_suffix = movie_id if movie_id is not None else (group_id or 0)
     send_web_push_to_users(
         session,
         recipient_ids,
         title=title,
         body=body,
         url=link,
-        tag=f"{notif_type}-{movie_id}",
+        tag=f"{notif_type}-{tag_suffix}",
     )
     return len(recipient_ids)
 
@@ -278,4 +279,29 @@ def notify_new_review(
         title=_format_title("New review", resolved_group),
         body=f"{actor.display_name} reviewed {movie.title}",
         link=f"/movies/{movie.id}?group={movie.group_id}",
+    )
+
+
+def notify_group_invite(
+    session: Session,
+    actor: User,
+    recipient: User,
+    group: Group,
+    invite_token: str,
+) -> int:
+    """Notify an existing active user in-app (and via push) when invited to a new group."""
+    if actor.id is None or recipient.id is None or group.id is None:
+        return 0
+    if actor.id == recipient.id or not recipient.is_active:
+        return 0
+    return _dispatch(
+        session,
+        group_id=group.id,
+        recipient_ids=[recipient.id],
+        actor_user_id=actor.id,
+        movie_id=None,
+        notif_type="group_invite",
+        title="Group invitation",
+        body=f"{actor.display_name} invited you to join {group.name}",
+        link=f"/register?token={invite_token}",
     )

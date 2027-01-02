@@ -4,12 +4,12 @@ import secrets
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.security import GroupContext, get_current_user, require_group_admin
-from app.models import Group, GroupMember, Invite, User, utcnow
+from app.models import Group, GroupMember, Invite, Notification, User, utcnow
 from app.routers.groups import _group_counts, serialize_group
 from app.schemas import (
     InviteAcceptRequest,
@@ -20,6 +20,7 @@ from app.schemas import (
 )
 from app.services.email import send_invite_email
 from app.services.helpers import deleted_user_brief, user_to_brief
+from app.services.notifications import notify_group_invite
 from app.services.runtime_settings import get_effective_smtp
 
 router = APIRouter(prefix="/invites", tags=["Invites"])
@@ -29,8 +30,6 @@ def _invite_out(
     invite: Invite,
     inviter: User | None,
     group_name: str,
-    *,
-    email_sent: bool = False,
 ) -> InviteOut:
     settings = get_settings()
     now = utcnow()
@@ -48,7 +47,8 @@ def _invite_out(
         used_at=invite.used_at,
         is_expired=invite.used_at is None and invite.expires_at < now,
         is_used=invite.used_at is not None,
-        email_sent=email_sent,
+        email_sent=invite.email_sent_at is not None,
+        email_sent_at=invite.email_sent_at,
         created_at=invite.created_at,
     )
 
@@ -65,6 +65,12 @@ def validate_invite(token: str, session: Session = Depends(get_session)):
     group = session.get(Group, invite.group_id)
     if not group:
         return InviteValidationOut(valid=False, message="The movie group for this invitation no longer exists.")
+    account_exists = False
+    if invite.email:
+        existing_user = session.exec(
+            select(User.id).where(User.email == invite.email.strip().lower())
+        ).first()
+        account_exists = existing_user is not None
     return InviteValidationOut(
         valid=True,
         group_id=group.id,
@@ -72,6 +78,7 @@ def validate_invite(token: str, session: Session = Depends(get_session)):
         display_name=invite.display_name,
         email=invite.email,
         expires_at=invite.expires_at,
+        account_exists=account_exists,
     )
 
 
@@ -125,6 +132,12 @@ def accept_invite(
     invite.used_at = now
     invite.used_by_user_id = current_user.id
     session.add(invite)
+    session.exec(
+        delete(Notification).where(
+            Notification.type == "group_invite",
+            Notification.link == f"/register?token={invite.token}",
+        )
+    )
     session.commit()
     session.refresh(membership)
 
@@ -177,6 +190,7 @@ def create_invite(
 ):
     now = utcnow()
     email = payload.email.strip().lower() if payload.email else None
+    existing_user: User | None = None
     if email:
         existing_user = session.exec(select(User).where(User.email == email)).first()
         if existing_user and existing_user.id is not None:
@@ -219,21 +233,77 @@ def create_invite(
     session.commit()
     session.refresh(invite)
 
+    if existing_user and existing_user.is_active:
+        notify_group_invite(session, ctx.user, existing_user, ctx.group, invite.token)
+
     base = settings.app_base_url.rstrip("/")
     invite_url = f"{base}/register?token={invite.token}"
-    email_sent = False
     if invite.email and get_effective_smtp(session).configured:
-        email_sent, _ = send_invite_email(
+        sent_ok, _ = send_invite_email(
             to_email=invite.email,
             display_name=invite.display_name,
             inviter_name=ctx.user.display_name,
             invite_url=invite_url,
             expires_at=invite.expires_at,
             group_name=ctx.group.name,
+            existing_user=existing_user is not None,
             session=session,
         )
+        if sent_ok:
+            invite.email_sent_at = utcnow()
+            session.add(invite)
+            session.commit()
+            session.refresh(invite)
 
-    return _invite_out(invite, ctx.user, ctx.group.name, email_sent=email_sent)
+    return _invite_out(invite, ctx.user, ctx.group.name)
+
+
+@router.post("/{invite_id}/resend", response_model=InviteOut)
+def resend_invite_email(
+    invite_id: int,
+    ctx: GroupContext = Depends(require_group_admin),
+    session: Session = Depends(get_session),
+):
+    """Group Admin or Server Admin: (re)send an invitation email for an active invite."""
+    invite = session.get(Invite, invite_id)
+    if not invite or invite.group_id != ctx.group_id:
+        raise HTTPException(status_code=404, detail="Invite not found")
+    if invite.used_at is not None:
+        raise HTTPException(status_code=400, detail="This invitation has already been used")
+    if invite.expires_at < utcnow():
+        raise HTTPException(status_code=400, detail="This invitation has expired")
+    if not invite.email:
+        raise HTTPException(status_code=400, detail="This invitation does not have an email address")
+    if not get_effective_smtp(session).configured:
+        raise HTTPException(status_code=400, detail="Email / SMTP is not configured on this server")
+
+    existing_user = session.exec(
+        select(User.id).where(User.email == invite.email.strip().lower())
+    ).first()
+
+    settings = get_settings()
+    base = settings.app_base_url.rstrip("/")
+    invite_url = f"{base}/register?token={invite.token}"
+    sent_ok, err = send_invite_email(
+        to_email=invite.email,
+        display_name=invite.display_name,
+        inviter_name=ctx.user.display_name,
+        invite_url=invite_url,
+        expires_at=invite.expires_at,
+        group_name=ctx.group.name,
+        existing_user=existing_user is not None,
+        session=session,
+    )
+    if not sent_ok:
+        raise HTTPException(status_code=502, detail=err or "Failed to send invite email")
+
+    invite.email_sent_at = utcnow()
+    session.add(invite)
+    session.commit()
+    session.refresh(invite)
+
+    inviter = session.get(User, invite.invited_by_user_id) if invite.invited_by_user_id is not None else None
+    return _invite_out(invite, inviter, ctx.group.name)
 
 
 @router.delete("/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -245,5 +315,11 @@ def revoke_invite(
     invite = session.get(Invite, invite_id)
     if not invite or invite.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Invite not found")
+    session.exec(
+        delete(Notification).where(
+            Notification.type == "group_invite",
+            Notification.link == f"/register?token={invite.token}",
+        )
+    )
     session.delete(invite)
     session.commit()

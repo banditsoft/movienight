@@ -316,8 +316,8 @@ const navGroups = computed<NavGroup[]>(() => {
       items: [
         {
           id: 'admin-groups',
-          label: 'Movie Groups',
-          description: 'Create, switch or delete movie clubs',
+          label: 'Groups',
+          description: 'Create, switch or delete groups',
           icon: Layers,
         },
         {

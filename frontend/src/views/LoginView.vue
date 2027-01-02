@@ -154,7 +154,8 @@ async function submit() {
   loading.value = true
   error.value = null
   try {
-    await auth.login(email.value.trim(), password.value)
+    const inviteToken = typeof route.query.invite === 'string' ? route.query.invite.trim() : undefined
+    await auth.login(email.value.trim(), password.value, inviteToken || undefined)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/movies'
     router.replace(redirect)
   } catch (err) {

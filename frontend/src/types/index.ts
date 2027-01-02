@@ -78,6 +78,7 @@ export interface Invite {
   is_expired: boolean
   is_used: boolean
   email_sent?: boolean
+  email_sent_at?: string | null
   created_at: string
 }
 
@@ -88,6 +89,7 @@ export interface InviteValidation {
   display_name: string | null
   email: string | null
   expires_at: string | null
+  account_exists?: boolean
   message: string | null
 }
 

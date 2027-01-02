@@ -13,7 +13,7 @@
 
       <form class="space-y-4" @submit.prevent="submit">
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">First Movie Group Name (optional)</label>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">First Group Name (optional)</label>
           <input
             v-model="groupName"
             maxlength="100"

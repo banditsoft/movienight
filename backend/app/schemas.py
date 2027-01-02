@@ -204,6 +204,7 @@ class InviteOut(BaseModel):
     is_expired: bool = False
     is_used: bool = False
     email_sent: bool = False
+    email_sent_at: Optional[datetime] = None
     created_at: datetime
 
 
@@ -214,6 +215,7 @@ class InviteValidationOut(BaseModel):
     display_name: Optional[str] = None
     email: Optional[str] = None
     expires_at: Optional[datetime] = None
+    account_exists: bool = False
     message: Optional[str] = None
 
 

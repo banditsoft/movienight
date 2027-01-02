@@ -82,11 +82,11 @@
 
         <!-- Group Switcher (hidden for single-group users) -->
         <div v-if="groupsStore.hasMultipleGroups" class="w-full relative">
-          <label for="group-switcher" class="sr-only">Active Movie Group</label>
+          <label for="group-switcher" class="sr-only">Active Group</label>
           <select
             id="group-switcher"
             :value="groupsStore.activeGroupId ?? ''"
-            aria-label="Switch movie group"
+            aria-label="Switch group"
             class="w-full appearance-none rounded-xl bg-navy-850 border border-navy-700 hover:border-brand-500/60 pl-3 pr-8 py-2 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer truncate"
             @change="onGroupChange"
           >
@@ -225,11 +225,11 @@
 
           <!-- Compact Mobile Group Switcher (when user belongs to multiple groups) -->
           <div v-if="groupsStore.hasMultipleGroups" class="lg:hidden relative shrink-0 max-w-[180px]">
-            <label for="mobile-group-switcher" class="sr-only">Switch movie group</label>
+            <label for="mobile-group-switcher" class="sr-only">Switch group</label>
             <select
               id="mobile-group-switcher"
               :value="groupsStore.activeGroupId ?? ''"
-              aria-label="Switch movie group"
+              aria-label="Switch group"
               class="w-full appearance-none rounded-lg bg-navy-900 border border-navy-700/80 pl-2.5 pr-7 py-1 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 truncate"
               @change="onGroupChange"
             >

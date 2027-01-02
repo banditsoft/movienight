@@ -134,14 +134,14 @@ export const useGroupsStore = defineStore('groups', () => {
       const toast = useToastStore()
       if (list.length === 0) {
         if (code !== 'no_groups') {
-          toast.info('That movie group is no longer available.')
+          toast.info('That group is no longer available.')
         }
         const { default: router } = await import('@/router')
         if (!router.currentRoute.value.meta.allowNoGroup) {
           await router.replace({ name: 'NoGroups' })
         }
       } else if (activeGroupId.value !== prevId) {
-        toast.info('Switched to an available movie group.')
+        toast.info('Switched to an available group.')
         const moviesStore = useMoviesStore()
         const membersStore = useMembersStore()
         moviesStore.reset()

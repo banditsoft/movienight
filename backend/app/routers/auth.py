@@ -15,7 +15,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import Group, GroupMember, Invite, PasswordResetToken, User, UserSettings, utcnow
+from app.models import Group, GroupMember, Invite, Notification, PasswordResetToken, User, UserSettings, utcnow
 from app.schemas import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -215,6 +215,12 @@ def login(payload: LoginRequest, session: Session = Depends(get_session)):
         invite.used_at = now
         invite.used_by_user_id = user.id
         session.add(invite)
+        session.exec(
+            delete(Notification).where(
+                Notification.type == "group_invite",
+                Notification.link == f"/register?token={invite.token}",
+            )
+        )
         joined_group_id = invite.group_id
 
     user.last_seen_at = now

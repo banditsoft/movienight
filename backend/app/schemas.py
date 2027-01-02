@@ -32,6 +32,7 @@ class UserBrief(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=1)
+    invite_token: Optional[str] = Field(default=None, max_length=128)
 
 
 class RegisterRequest(BaseModel):
@@ -55,6 +56,7 @@ class SetupRequest(BaseModel):
     email: str = Field(min_length=3, max_length=255)
     display_name: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=8, max_length=128)
+    group_name: Optional[str] = Field(default=None, max_length=100)
 
     @field_validator("email")
     @classmethod
@@ -66,6 +68,7 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: "UserOut"
+    joined_group_id: Optional[int] = None
 
 
 class UserOut(BaseModel):
@@ -80,6 +83,83 @@ class UserOut(BaseModel):
     is_online: bool = False
     last_seen_at: Optional[datetime] = None
     created_at: datetime
+
+
+# --- Groups ---
+
+class GroupSummary(BaseModel):
+    id: int
+    name: str
+    movie_list_heading: str
+    logo_url: str
+    picker_max_nominations: int
+    is_admin: bool = False  # True if current user is Group Admin or Server Admin
+    is_member: bool = True
+    member_count: int = 0
+    movie_count: int = 0
+    created_at: datetime
+
+
+class GroupCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    movie_list_heading: Optional[str] = Field(default=None, max_length=100)
+    logo_url: Optional[str] = Field(default=None, max_length=255)
+    picker_max_nominations: int = Field(default=1, ge=1, le=5)
+    include_self: bool = True
+    member_ids: List[int] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Group name cannot be empty")
+        return cleaned
+
+
+class GroupUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    movie_list_heading: Optional[str] = Field(default=None, max_length=100)
+    logo_url: Optional[str] = Field(default=None, max_length=255)
+    picker_max_nominations: Optional[int] = Field(default=None, ge=1, le=5)
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Group name cannot be empty")
+        return cleaned
+
+
+class GroupMemberAddRequest(BaseModel):
+    user_id: int
+    is_admin: bool = False
+
+
+class GroupMemberRoleUpdateRequest(BaseModel):
+    is_admin: bool
+
+
+class UserGroupBadge(BaseModel):
+    id: int
+    name: str
+    is_admin: bool = False
+
+
+class ServerUserOut(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    avatar_color: str
+    is_active: bool
+    is_admin: bool
+    is_online: bool
+    last_seen_at: Optional[datetime] = None
+    created_at: datetime
+    groups: List[UserGroupBadge] = Field(default_factory=list)
 
 
 # --- Invites ---
@@ -109,6 +189,8 @@ class InviteCreate(BaseModel):
 
 class InviteOut(BaseModel):
     id: int
+    group_id: int
+    group_name: str
     token: str
     display_name: str
     email: Optional[str] = None
@@ -124,10 +206,21 @@ class InviteOut(BaseModel):
 
 class InviteValidationOut(BaseModel):
     valid: bool
+    group_id: Optional[int] = None
+    group_name: Optional[str] = None
     display_name: Optional[str] = None
     email: Optional[str] = None
     expires_at: Optional[datetime] = None
     message: Optional[str] = None
+
+
+class InviteAcceptRequest(BaseModel):
+    token: str = Field(min_length=1)
+
+
+class InviteAcceptResponse(BaseModel):
+    group: GroupSummary
+    already_member: bool = False
 
 
 # --- Movies ---
@@ -318,9 +411,10 @@ class SkipOut(BaseModel):
 class MemberOut(BaseModel):
     id: int
     display_name: str
-    email: Optional[str] = None  # Visible to self and admins
+    email: Optional[str] = None  # Visible to self and server admins
     avatar_color: str
     is_admin: bool
+    is_group_admin: bool = False
     is_active: bool
     is_online: bool
     last_seen_at: Optional[datetime] = None
@@ -509,6 +603,8 @@ class UserSettingsUpdateRequest(BaseModel):
 
 class NotificationOut(BaseModel):
     id: int
+    group_id: Optional[int] = None
+    group_name: Optional[str] = None
     type: str
     title: str
     body: str

@@ -415,7 +415,7 @@ def test_notifications_and_push_status(client: TestClient, admin_user: User):
     sam_notifs = client.get("/api/notifications", headers=sam).json()
     assert sam_notifs["unread_count"] == 1
     assert sam_notifs["items"][0]["type"] == "new_movie"
-    assert sam_notifs["items"][0]["link"] == f"/movies/{movie_id}"
+    assert sam_notifs["items"][0]["link"] == f"/movies/{movie_id}?group=1"
     assert client.get("/api/notifications", headers=alex).json()["unread_count"] == 0
 
     # Sam rates before Alex -> Alex has NOT rated yet, so Alex gets NO rating notification

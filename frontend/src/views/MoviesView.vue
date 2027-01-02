@@ -3,7 +3,7 @@
     <!-- Header matching docs/design/concept.png -->
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-bold tracking-tight text-white">{{ configStore.movieListHeading }}</h1>
+        <h1 class="text-3xl font-bold tracking-tight text-white">{{ listHeading }}</h1>
         <p class="text-slate-300 mt-1 text-[15px]">Add, track and see who has watched what!</p>
       </div>
       <button
@@ -148,13 +148,19 @@ import AddMovieModal from '@/components/AddMovieModal.vue'
 import MovieTableRow from '@/components/MovieTableRow.vue'
 import { extractApiError } from '@/services/api'
 import { useConfigStore } from '@/stores/config'
+import { useGroupsStore } from '@/stores/groups'
 import { useMoviesStore, type MovieStatusFilter } from '@/stores/movies'
 import { useToastStore } from '@/stores/toast'
 
 const router = useRouter()
 const configStore = useConfigStore()
+const groupsStore = useGroupsStore()
 const moviesStore = useMoviesStore()
 const toast = useToastStore()
+
+const listHeading = computed(
+  () => groupsStore.activeGroup?.movie_list_heading || configStore.movieListHeading
+)
 
 const addModalOpen = ref(false)
 const searchInput = ref(moviesStore.search)
@@ -199,6 +205,16 @@ async function load() {
     toast.error(extractApiError(err, 'Failed to load movies'))
   }
 }
+
+watch(
+  () => groupsStore.activeGroupId,
+  (nextId, prevId) => {
+    if (nextId && nextId !== prevId) {
+      searchInput.value = ''
+      load()
+    }
+  }
+)
 
 onMounted(() => {
   load()

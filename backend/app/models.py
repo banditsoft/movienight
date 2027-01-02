@@ -37,10 +37,39 @@ class UserSettings(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class Group(SQLModel, table=True):
+    """An isolated movie club (tenant) with its own movie list, members, and picker."""
+    __tablename__ = "groups"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, max_length=100)
+    movie_list_heading: str = Field(default="Shared Movie List", max_length=100)
+    logo_url: str = Field(default="", max_length=255)
+    picker_max_nominations: int = Field(default=1, ge=1, le=5)
+    created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class GroupMember(SQLModel, table=True):
+    """Membership linking a user account to a movie group with optional per-group admin role."""
+    __tablename__ = "group_members"
+    __table_args__ = (
+        UniqueConstraint("group_id", "user_id", name="uq_group_member"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    group_id: int = Field(foreign_key="groups.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    is_admin: bool = Field(default=False)
+    joined_at: datetime = Field(default_factory=utcnow)
+
+
 class Invite(SQLModel, table=True):
     __tablename__ = "invites"
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    group_id: int = Field(foreign_key="groups.id", index=True)
     token: str = Field(unique=True, index=True, max_length=128)
     display_name: str = Field(default="", max_length=100)
     email: Optional[str] = Field(default=None, index=True, max_length=255)
@@ -53,8 +82,13 @@ class Invite(SQLModel, table=True):
 
 class Movie(SQLModel, table=True):
     __tablename__ = "movies"
+    __table_args__ = (
+        UniqueConstraint("group_id", "tmdb_id", name="uq_movie_group_tmdb"),
+        UniqueConstraint("group_id", "imdb_id", name="uq_movie_group_imdb"),
+    )
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    group_id: int = Field(foreign_key="groups.id", index=True)
     title: str = Field(index=True, max_length=255)
     original_title: Optional[str] = Field(default=None, max_length=255)
     release_year: Optional[int] = Field(default=None, index=True)
@@ -64,8 +98,8 @@ class Movie(SQLModel, table=True):
     backdrop_url: Optional[str] = Field(default=None, max_length=500)
     genres: Optional[str] = Field(default=None, max_length=500)  # JSON array of genre names
     runtime: Optional[int] = Field(default=None)
-    tmdb_id: Optional[int] = Field(default=None, unique=True, index=True)
-    imdb_id: Optional[str] = Field(default=None, unique=True, max_length=20)
+    tmdb_id: Optional[int] = Field(default=None, index=True)
+    imdb_id: Optional[str] = Field(default=None, max_length=20)
     tmdb_rating: Optional[float] = Field(default=None)
     added_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     created_at: datetime = Field(default_factory=utcnow, index=True)
@@ -148,6 +182,7 @@ class Notification(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
+    group_id: Optional[int] = Field(default=None, foreign_key="groups.id", index=True)
     actor_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     movie_id: Optional[int] = Field(default=None, foreign_key="movies.id", index=True)
     type: str = Field(max_length=32, index=True)  # new_movie | new_rating | new_review
@@ -195,6 +230,7 @@ class PickerRound(SQLModel, table=True):
     __tablename__ = "picker_rounds"
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    group_id: int = Field(foreign_key="groups.id", index=True)
     status: str = Field(default="open", index=True, max_length=20)  # open | spinning | completed
     created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     max_nominations: int = Field(default=1, ge=1, le=5)

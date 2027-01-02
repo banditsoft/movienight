@@ -1,5 +1,5 @@
 """Members, profile activity, account updates, and settings endpoints."""
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import timedelta
 import json
 import secrets
@@ -10,8 +10,17 @@ from sqlmodel import Session, delete, select
 
 from app.core.config import get_settings
 from app.core.database import get_session
-from app.core.security import get_current_user, hash_password, require_admin, verify_password
+from app.core.security import (
+    GroupContext,
+    get_current_group_context,
+    get_current_user,
+    hash_password,
+    require_admin,
+    verify_password,
+)
 from app.models import (
+    Group,
+    GroupMember,
     Invite,
     Movie,
     Notification,
@@ -41,6 +50,8 @@ from app.schemas import (
     PasswordChangeRequest,
     PasswordResetLinkOut,
     ProfileUpdateRequest,
+    ServerUserOut,
+    UserGroupBadge,
     UserOut,
     UserSettingsOut,
     UserSettingsUpdateRequest,
@@ -64,6 +75,7 @@ def _movie_ref(movie: Movie) -> ActivityMovieRef:
 def _member_out(
     user: User,
     viewer: User,
+    is_group_admin: bool,
     added_counts: Counter,
     watched_counts: Counter,
     rating_counts: Counter,
@@ -77,6 +89,7 @@ def _member_out(
         email=user.email if (viewer.is_admin or viewer.id == uid) else None,
         avatar_color=user.avatar_color,
         is_admin=user.is_admin,
+        is_group_admin=is_group_admin,
         is_active=user.is_active,
         is_online=is_user_online(user.last_seen_at),
         last_seen_at=user.last_seen_at,
@@ -89,23 +102,108 @@ def _member_out(
     )
 
 
-@router.get("/members", response_model=List[MemberOut])
-def list_members(
-    current_user: User = Depends(get_current_user),
+@router.get("/admin/users", response_model=List[ServerUserOut])
+def list_all_server_users(
+    _admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    query = select(User).order_by(User.display_name)
-    if not current_user.is_admin:
-        query = query.where(User.is_active == True)  # noqa: E712
-    users = session.exec(query).all()
-    added = Counter(session.exec(select(Movie.added_by_user_id)).all())
-    watched = Counter(session.exec(select(WatchStatus.user_id)).all())
-    ratings = Counter(session.exec(select(Rating.user_id)).all())
-    reviews = Counter(session.exec(select(Review.user_id)).all())
-    skips = Counter(session.exec(select(SkipLog.user_id)).all())
+    """Server Admin only: list every user account on the server with group memberships."""
+    users = session.exec(select(User).order_by(User.display_name)).all()
+    groups = session.exec(select(Group).order_by(Group.name)).all()
+    group_map = {g.id: g for g in groups if g.id is not None}
+    memberships = session.exec(select(GroupMember)).all()
+
+    user_groups: Dict[int, List[UserGroupBadge]] = defaultdict(list)
+    for m in memberships:
+        grp = group_map.get(m.group_id)
+        if grp and grp.id is not None:
+            user_groups[m.user_id].append(
+                UserGroupBadge(id=grp.id, name=grp.name, is_admin=m.is_admin)
+            )
+    for badges in user_groups.values():
+        badges.sort(key=lambda b: b.name.lower())
 
     result = [
-        _member_out(u, current_user, added, watched, ratings, reviews, skips)
+        ServerUserOut(
+            id=u.id,  # type: ignore[arg-type]
+            email=u.email,
+            display_name=u.display_name,
+            avatar_color=u.avatar_color,
+            is_active=u.is_active,
+            is_admin=u.is_admin,
+            is_online=is_user_online(u.last_seen_at),
+            last_seen_at=u.last_seen_at,
+            created_at=u.created_at,
+            groups=user_groups.get(u.id, []),  # type: ignore[arg-type]
+        )
+        for u in users
+        if u.id is not None
+    ]
+    result.sort(key=lambda u: (not u.is_active, not u.is_online, u.display_name.lower()))
+    return result
+
+
+@router.get("/members", response_model=List[MemberOut])
+def list_members(
+    ctx: GroupContext = Depends(get_current_group_context),
+    session: Session = Depends(get_session),
+):
+    memberships = session.exec(
+        select(GroupMember).where(GroupMember.group_id == ctx.group_id)
+    ).all()
+    if not memberships:
+        return []
+    mem_by_uid: Dict[int, GroupMember] = {m.user_id: m for m in memberships}
+    member_user_ids = list(mem_by_uid.keys())
+
+    query = select(User).where(User.id.in_(member_user_ids)).order_by(User.display_name)  # type: ignore[attr-defined]
+    if not ctx.user.is_admin:
+        query = query.where(User.is_active == True)  # noqa: E712
+    users = session.exec(query).all()
+
+    group_movie_rows = session.exec(
+        select(Movie.id, Movie.added_by_user_id).where(Movie.group_id == ctx.group_id)
+    ).all()
+    group_movie_ids = [row[0] for row in group_movie_rows if row[0] is not None]
+    added = Counter(row[1] for row in group_movie_rows if row[1] is not None)
+
+    watched: Counter = Counter()
+    ratings: Counter = Counter()
+    reviews: Counter = Counter()
+    skips: Counter = Counter()
+    if group_movie_ids:
+        watched = Counter(
+            session.exec(
+                select(WatchStatus.user_id).where(WatchStatus.movie_id.in_(group_movie_ids))  # type: ignore[attr-defined]
+            ).all()
+        )
+        ratings = Counter(
+            session.exec(
+                select(Rating.user_id).where(Rating.movie_id.in_(group_movie_ids))  # type: ignore[attr-defined]
+            ).all()
+        )
+        reviews = Counter(
+            session.exec(
+                select(Review.user_id).where(Review.movie_id.in_(group_movie_ids))  # type: ignore[attr-defined]
+            ).all()
+        )
+        skips = Counter(
+            session.exec(
+                select(SkipLog.user_id).where(SkipLog.movie_id.in_(group_movie_ids))  # type: ignore[attr-defined]
+            ).all()
+        )
+
+    result = [
+        _member_out(
+            u,
+            ctx.user,
+            bool(mem_by_uid[u.id].is_admin) if u.id in mem_by_uid else False,
+            added,
+            watched,
+            ratings,
+            reviews,
+            skips,
+        )
         for u in users
     ]
     # Active & online members first, then alphabetical
@@ -116,52 +214,87 @@ def list_members(
 @router.get("/members/{user_id}", response_model=MemberProfileResponse)
 def get_member_profile(
     user_id: int,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
+    target_mem = session.exec(
+        select(GroupMember).where(
+            GroupMember.group_id == ctx.group_id,
+            GroupMember.user_id == user_id,
+        )
+    ).first()
     target = session.get(User, user_id)
-    if not target or (not target.is_active and not current_user.is_admin):
+    if not target_mem or not target or (not target.is_active and not ctx.user.is_admin):
         raise HTTPException(status_code=404, detail="Member not found")
 
-    watched_rows = session.exec(
-        select(WatchStatus).where(WatchStatus.user_id == user_id).order_by(WatchStatus.watched_at.desc())
-    ).all()
-    rating_rows = session.exec(
-        select(Rating).where(Rating.user_id == user_id).order_by(Rating.updated_at.desc())
-    ).all()
-    review_rows = session.exec(
-        select(Review).where(Review.user_id == user_id).order_by(Review.updated_at.desc())
-    ).all()
-    skip_rows = session.exec(
-        select(SkipLog).where(SkipLog.user_id == user_id).order_by(SkipLog.skipped_at.desc())
-    ).all()
-    added_count = len(session.exec(select(Movie.id).where(Movie.added_by_user_id == user_id)).all())
+    group_movies = session.exec(select(Movie).where(Movie.group_id == ctx.group_id)).all()
+    movie_map: Dict[int, Movie] = {m.id: m for m in group_movies if m.id is not None}
+    group_movie_ids = list(movie_map.keys())
 
-    all_movie_ids = (
-        {w.movie_id for w in watched_rows}
-        | {r.movie_id for r in rating_rows}
-        | {rv.movie_id for rv in review_rows}
-        | {sk.movie_id for sk in skip_rows}
-    )
-    movie_map: Dict[int, Movie] = {}
-    if all_movie_ids:
-        movies = session.exec(select(Movie).where(Movie.id.in_(all_movie_ids))).all()  # type: ignore[attr-defined]
-        movie_map = {m.id: m for m in movies if m.id is not None}
+    watched_rows = []
+    rating_rows = []
+    review_rows = []
+    skip_rows = []
+    viewer_rated_movie_ids: set[int] = set()
+    if group_movie_ids:
+        watched_rows = list(
+            session.exec(
+                select(WatchStatus)
+                .where(
+                    WatchStatus.user_id == user_id,
+                    WatchStatus.movie_id.in_(group_movie_ids),  # type: ignore[attr-defined]
+                )
+                .order_by(WatchStatus.watched_at.desc())
+            ).all()
+        )
+        rating_rows = list(
+            session.exec(
+                select(Rating)
+                .where(
+                    Rating.user_id == user_id,
+                    Rating.movie_id.in_(group_movie_ids),  # type: ignore[attr-defined]
+                )
+                .order_by(Rating.updated_at.desc())
+            ).all()
+        )
+        review_rows = list(
+            session.exec(
+                select(Review)
+                .where(
+                    Review.user_id == user_id,
+                    Review.movie_id.in_(group_movie_ids),  # type: ignore[attr-defined]
+                )
+                .order_by(Review.updated_at.desc())
+            ).all()
+        )
+        skip_rows = list(
+            session.exec(
+                select(SkipLog)
+                .where(
+                    SkipLog.user_id == user_id,
+                    SkipLog.movie_id.in_(group_movie_ids),  # type: ignore[attr-defined]
+                )
+                .order_by(SkipLog.skipped_at.desc())
+            ).all()
+        )
+        viewer_rated_movie_ids = set(
+            session.exec(
+                select(Rating.movie_id).where(
+                    Rating.user_id == ctx.user.id,
+                    Rating.movie_id.in_(group_movie_ids),  # type: ignore[attr-defined]
+                )
+            ).all()
+        )
 
-    # Respect blind-rating rule: viewer can only see another member's score
-    # on movies the viewer has personally rated.
-    viewer_rated_movie_ids = set(
-        session.exec(
-            select(Rating.movie_id).where(Rating.user_id == current_user.id)
-        ).all()
-    )
+    added_count = sum(1 for m in group_movies if m.added_by_user_id == user_id)
 
     member_out = MemberOut(
         id=target.id,  # type: ignore[arg-type]
         display_name=target.display_name,
-        email=target.email if (current_user.is_admin or current_user.id == target.id) else None,
+        email=target.email if (ctx.user.is_admin or ctx.user.id == target.id) else None,
         avatar_color=target.avatar_color,
         is_admin=target.is_admin,
+        is_group_admin=target_mem.is_admin,
         is_active=target.is_active,
         is_online=is_user_online(target.last_seen_at),
         last_seen_at=target.last_seen_at,
@@ -173,7 +306,7 @@ def get_member_profile(
         skips_count=len(skip_rows),
     )
 
-    is_self = current_user.id == target.id
+    is_self = ctx.user.id == target.id
     return MemberProfileResponse(
         member=member_out,
         watched=[
@@ -214,6 +347,7 @@ def get_member_profile(
     )
 
 
+@router.put("/admin/users/{user_id}", response_model=UserOut)
 @router.put("/members/{user_id}", response_model=UserOut)
 def admin_update_member(
     user_id: int,
@@ -256,6 +390,7 @@ def admin_update_member(
     )
 
 
+@router.put("/admin/users/{user_id}/status", response_model=UserOut)
 @router.put("/members/{user_id}/status", response_model=UserOut)
 def set_member_status(
     user_id: int,
@@ -287,6 +422,7 @@ def set_member_status(
     )
 
 
+@router.delete("/admin/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 @router.delete("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_member(
     user_id: int,
@@ -301,6 +437,7 @@ def delete_member(
 
     # Remove user-owned activity & personal records
     for model in (
+        GroupMember,
         WatchStatus,
         Rating,
         Review,
@@ -314,6 +451,10 @@ def delete_member(
         session.exec(delete(model).where(model.user_id == user_id))
 
     # Nullify remaining references so placeholders render as "Deleted User"
+    for grp in session.exec(select(Group).where(Group.created_by_user_id == user_id)).all():
+        grp.created_by_user_id = None
+        session.add(grp)
+
     for movie in session.exec(select(Movie).where(Movie.added_by_user_id == user_id)).all():
         movie.added_by_user_id = None
         session.add(movie)
@@ -354,6 +495,7 @@ def delete_member(
     session.commit()
 
 
+@router.put("/admin/users/{user_id}/role", response_model=UserOut)
 @router.put("/members/{user_id}/role", response_model=UserOut)
 def set_member_role(
     user_id: int,
@@ -385,6 +527,7 @@ def set_member_role(
     )
 
 
+@router.post("/admin/users/{user_id}/reset-password", response_model=PasswordResetLinkOut)
 @router.post("/members/{user_id}/reset-password", response_model=PasswordResetLinkOut)
 def admin_create_password_reset_link(
     user_id: int,

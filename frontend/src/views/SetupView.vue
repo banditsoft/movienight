@@ -13,6 +13,17 @@
 
       <form class="space-y-4" @submit.prevent="submit">
         <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">First Movie Group Name (optional)</label>
+          <input
+            v-model="groupName"
+            maxlength="100"
+            type="text"
+            placeholder="e.g. Movie Night, Friends, or Family"
+            class="w-full rounded-xl bg-navy-850 border border-navy-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+
+        <div>
           <label class="block text-xs font-medium text-slate-300 mb-1.5">Display Name</label>
           <input
             v-model="displayName"
@@ -120,6 +131,7 @@ const auth = useAuthStore()
 const router = useRouter()
 const toast = useToastStore()
 
+const groupName = ref('')
 const displayName = ref('')
 const email = ref('')
 const password = ref('')
@@ -142,6 +154,7 @@ async function submit() {
       email: email.value.trim(),
       display_name: displayName.value.trim(),
       password: password.value,
+      group_name: groupName.value.trim() || undefined,
     })
     toast.success('Admin account created! Invite friends from Members.')
     router.replace('/movies')

@@ -85,14 +85,16 @@ def send_invite_email(
     invite_url: str,
     expires_at: datetime,
     *,
+    group_name: Optional[str] = None,
     session: Optional[Session] = None,
 ) -> Tuple[bool, Optional[str]]:
     smtp = get_effective_smtp(session)
     app_title = smtp.effective_from_name
-    subject = f"You're invited to {app_title}"
+    target_label = f"{group_name} on {app_title}" if group_name and group_name.strip().lower() != app_title.strip().lower() else (group_name or app_title)
+    subject = f"You're invited to {target_label}"
     body = (
         f"Hi {display_name},\n\n"
-        f"{inviter_name} invited you to join {app_title}.\n\n"
+        f"{inviter_name} invited you to join {target_label}.\n\n"
         f"Accept your invitation using this one-time link:\n"
         f"{invite_url}\n\n"
         f"This link expires on {_format_expiry(expires_at)}.\n"

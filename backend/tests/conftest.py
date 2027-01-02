@@ -13,7 +13,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only")
 from app.core.database import get_session
 from app.core.security import hash_password
 from app.main import _rate_limit_buckets, _rate_limit_lock, app
-from app.models import User, UserSettings
+from app.models import Group, GroupMember, User, UserSettings
 from app.services.runtime_settings import reset_runtime_settings_cache
 
 
@@ -67,6 +67,22 @@ def admin_user(session: Session) -> User:
     session.commit()
     session.refresh(user)
     session.add(UserSettings(user_id=user.id))  # type: ignore[arg-type]
+    group = Group(
+        name="Movie Night",
+        movie_list_heading="Shared Movie List",
+        logo_url="",
+        picker_max_nominations=1,
+        created_by_user_id=user.id,
+    )
+    session.add(group)
+    session.flush()
+    session.add(
+        GroupMember(
+            group_id=group.id,  # type: ignore[arg-type]
+            user_id=user.id,  # type: ignore[arg-type]
+            is_admin=True,
+        )
+    )
     session.commit()
     return user
 

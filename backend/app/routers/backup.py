@@ -6,7 +6,7 @@ from fastapi.responses import Response
 from sqlmodel import Session
 
 from app.core.database import get_session
-from app.core.security import require_admin
+from app.core.security import GroupContext, require_admin, require_group_admin
 from app.models import User
 from app.services.backup import (
     MAX_BACKUP_BYTES,
@@ -69,10 +69,10 @@ async def import_backup(
 
 @router.get("/movies/export")
 def download_movies_export(
-    _admin: User = Depends(require_admin),
+    ctx: GroupContext = Depends(require_group_admin),
     session: Session = Depends(get_session),
 ):
-    data = export_movies_bytes(session)
+    data = export_movies_bytes(session, ctx.group_id)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     filename = f"movienight-movies-{stamp}.json"
     return Response(
@@ -88,7 +88,7 @@ def download_movies_export(
 @router.post("/movies/import")
 async def import_movies_list(
     file: UploadFile = File(...),
-    admin: User = Depends(require_admin),
+    ctx: GroupContext = Depends(require_group_admin),
     session: Session = Depends(get_session),
 ):
     raw = await file.read(MAX_BACKUP_BYTES + 1)
@@ -100,7 +100,7 @@ async def import_movies_list(
 
     try:
         payload = parse_backup_bytes(raw)
-        result = import_movies(session, payload, admin)
+        result = import_movies(session, payload, ctx.user, ctx.group_id)
     except BackupValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

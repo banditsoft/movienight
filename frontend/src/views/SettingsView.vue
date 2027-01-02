@@ -3,12 +3,12 @@
     <div>
       <h1 class="text-3xl font-bold tracking-tight text-white">Settings</h1>
       <p class="text-slate-300 mt-1 text-[15px]">
-        {{ auth.isAdmin ? 'Manage your account preferences and server administration settings.' : 'Manage your profile, appearance, password, and notification preferences.' }}
+        {{ auth.isAdmin ? 'Manage your account, active group, and server administration settings.' : showGroupTab ? 'Manage your account preferences and active group settings.' : 'Manage your profile, appearance, password, and notification preferences.' }}
       </p>
     </div>
 
     <div
-      v-if="auth.isAdmin"
+      v-if="showGroupTab || auth.isAdmin"
       class="inline-flex rounded-xl bg-navy-900 border border-navy-700/80 p-1 gap-1"
       role="tablist"
       aria-label="Settings sections"
@@ -26,6 +26,20 @@
         Account
       </button>
       <button
+        v-if="showGroupTab"
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'group'"
+        class="px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
+        :class="activeTab === 'group'
+          ? 'bg-brand-500 text-white shadow-sm'
+          : 'text-slate-300 hover:text-white hover:bg-navy-800'"
+        @click="activeTab = 'group'"
+      >
+        Group
+      </button>
+      <button
+        v-if="auth.isAdmin"
         type="button"
         role="tab"
         :aria-selected="activeTab === 'admin'"
@@ -35,11 +49,11 @@
           : 'text-slate-300 hover:text-white hover:bg-navy-800'"
         @click="activeTab = 'admin'"
       >
-        Admin
+        Server Admin
       </button>
     </div>
 
-    <template v-if="!auth.isAdmin || activeTab === 'account'">
+    <template v-if="activeTab === 'account'">
     <!-- Appearance -->
     <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
       <div>
@@ -359,7 +373,213 @@
     </section>
     </template>
 
+    <template v-if="showGroupTab && activeTab === 'group' && groupsStore.activeGroup">
+    <!-- Group: Details & Branding -->
+    <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-white">Group Details</h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Customize the name, movie list heading, and optional logo for
+          <strong class="text-slate-200">{{ groupsStore.activeGroup.name }}</strong>.
+        </p>
+      </div>
+
+      <form class="space-y-4" @submit.prevent="saveGroupDetails">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Group Name *</label>
+            <input
+              v-model="groupForm.name"
+              required
+              type="text"
+              maxlength="100"
+              placeholder="Friends"
+              class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Movie List Heading</label>
+            <input
+              v-model="groupForm.movie_list_heading"
+              type="text"
+              maxlength="100"
+              placeholder="Shared Movie List"
+              class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Group Logo URL (optional)</label>
+          <input
+            v-model="groupForm.logo_url"
+            type="text"
+            maxlength="255"
+            placeholder="https://example.com/logo.png"
+            class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+          <p class="text-[11px] text-slate-500 mt-1">Leave blank to use the default server logo/icon.</p>
+        </div>
+
+        <button
+          type="submit"
+          :disabled="savingGroupDetails || !groupForm.name.trim()"
+          class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+        >
+          {{ savingGroupDetails ? 'Saving...' : 'Save Group Details' }}
+        </button>
+      </form>
+    </section>
+
+    <!-- Group: Feature Film Settings -->
+    <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5">
+      <div>
+        <h2 class="text-lg font-bold text-white">Feature Film</h2>
+        <p class="text-xs text-slate-400">
+          Configure how many movies each member can nominate per group poll and manage pick history for
+          <strong class="text-slate-200">{{ groupsStore.activeGroup.name }}</strong>.
+        </p>
+      </div>
+
+      <form class="flex flex-col sm:flex-row sm:items-end gap-3" @submit.prevent="savePickerSettings">
+        <div class="max-w-xs flex-1">
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">
+            Max nominations per user (1–5)
+          </label>
+          <select
+            v-model.number="pickerMaxNominations"
+            class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+          >
+            <option v-for="n in 5" :key="n" :value="n">
+              {{ n }} movie{{ n === 1 ? '' : 's' }} per user
+            </option>
+          </select>
+        </div>
+        <button
+          type="submit"
+          :disabled="savingPickerSettings"
+          class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+        >
+          {{ savingPickerSettings ? 'Saving...' : 'Save Setting' }}
+        </button>
+      </form>
+
+      <div class="pt-4 border-t border-navy-700/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="text-sm font-medium text-slate-200">Clear Group Pick History</div>
+          <div class="text-xs text-slate-400">
+            Removes all past group picker results for {{ groupsStore.activeGroup.name }}.
+          </div>
+        </div>
+        <button
+          type="button"
+          :disabled="clearingPickerHistory"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-semibold disabled:opacity-50"
+          @click="clearPickerHistory"
+        >
+          <Trash2 class="h-4 w-4" />
+          {{ clearingPickerHistory ? 'Clearing...' : 'Clear All History' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- Group: Movie List Export & Import -->
+    <section class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-white">Movie List Export &amp; Import</h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Export or import movies for <strong class="text-slate-200">{{ groupsStore.activeGroup.name }}</strong>
+          without affecting members, ratings, reviews, or other groups. Duplicate titles are skipped automatically.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          :disabled="moviesTransferBusy"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+          @click="exportMoviesList"
+        >
+          <Download class="h-4 w-4" />
+          <span>{{ exportingMovies ? 'Exporting...' : 'Export Movies (.json)' }}</span>
+        </button>
+
+        <label
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-600 text-white text-sm font-semibold cursor-pointer"
+          :class="{ 'opacity-50 pointer-events-none': moviesTransferBusy }"
+        >
+          <Upload class="h-4 w-4" />
+          <span>{{ importingMovies ? 'Importing...' : 'Select Movies File' }}</span>
+          <input
+            ref="moviesFileInput"
+            type="file"
+            accept=".json,application/json"
+            class="sr-only"
+            :disabled="moviesTransferBusy"
+            @change="onMoviesFileSelected"
+          />
+        </label>
+      </div>
+
+      <div
+        v-if="selectedMoviesFile"
+        class="rounded-xl bg-brand-500/10 border border-brand-500/30 p-4 space-y-3"
+      >
+        <div class="text-sm text-slate-100">
+          Ready to import <span class="font-semibold">{{ selectedMoviesFile.name }}</span> into
+          <span class="font-semibold">{{ groupsStore.activeGroup.name }}</span>. Duplicate titles will be skipped.
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            :disabled="moviesTransferBusy"
+            class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
+            @click="confirmImportMovies"
+          >
+            {{ importingMovies ? 'Importing...' : 'Import Movies' }}
+          </button>
+          <button
+            type="button"
+            :disabled="moviesTransferBusy"
+            class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-600 text-slate-200 text-xs font-semibold disabled:opacity-50"
+            @click="clearSelectedMoviesFile"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="lastMoviesImportResult"
+        class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs text-emerald-100 space-y-1.5"
+      >
+        <p class="font-medium">
+          Imported {{ lastMoviesImportResult.imported_count }} movie{{ lastMoviesImportResult.imported_count === 1 ? '' : 's' }}.
+          Skipped {{ lastMoviesImportResult.skipped_count }} duplicate{{ lastMoviesImportResult.skipped_count === 1 ? '' : 's' }}.
+        </p>
+        <p
+          v-if="lastMoviesImportResult.skipped_titles.length > 0"
+          class="text-emerald-200/80"
+        >
+          Skipped: {{ lastMoviesImportResult.skipped_titles.join(', ') }}
+        </p>
+      </div>
+    </section>
+    </template>
+
     <template v-if="auth.isAdmin && activeTab === 'admin'">
+    <ServerGroupsAdminCard
+      ref="groupsCardRef"
+      :server-users="serverUsers"
+      @changed="refreshServerAdminData"
+    />
+
+    <ServerUsersAdminCard
+      :users="serverUsers"
+      :loading="loadingServerUsers"
+      @changed="refreshServerAdminData"
+    />
+
     <!-- Admin: Backup & Restore -->
     <section
       class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5"
@@ -433,89 +653,6 @@
           >
             Cancel
           </button>
-        </div>
-      </div>
-
-      <div class="pt-5 border-t border-navy-700/70 space-y-4">
-        <div>
-          <h3 class="text-base font-bold text-white">Movie List Export &amp; Import</h3>
-          <p class="text-xs text-slate-400 mt-0.5">
-            Transfer only the shared movie list between instances without affecting existing members, ratings, or reviews.
-            Duplicate movie titles are skipped automatically.
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            :disabled="moviesTransferBusy"
-            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
-            @click="exportMoviesList"
-          >
-            <Download class="h-4 w-4" />
-            <span>{{ exportingMovies ? 'Exporting...' : 'Export Movies (.json)' }}</span>
-          </button>
-
-          <label
-            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-600 text-white text-sm font-semibold cursor-pointer"
-            :class="{ 'opacity-50 pointer-events-none': moviesTransferBusy }"
-          >
-            <Upload class="h-4 w-4" />
-            <span>{{ importingMovies ? 'Importing...' : 'Select Movies File' }}</span>
-            <input
-              ref="moviesFileInput"
-              type="file"
-              accept=".json,application/json"
-              class="sr-only"
-              :disabled="moviesTransferBusy"
-              @change="onMoviesFileSelected"
-            />
-          </label>
-        </div>
-
-        <div
-          v-if="selectedMoviesFile"
-          class="rounded-xl bg-brand-500/10 border border-brand-500/30 p-4 space-y-3"
-        >
-          <div class="text-sm text-slate-100">
-            Ready to import <span class="font-semibold">{{ selectedMoviesFile.name }}</span>.
-            New movies will be added without affecting existing members, ratings, or reviews.
-            Duplicate titles will be skipped.
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              :disabled="moviesTransferBusy"
-              class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
-              @click="confirmImportMovies"
-            >
-              {{ importingMovies ? 'Importing...' : 'Import Movies' }}
-            </button>
-            <button
-              type="button"
-              :disabled="moviesTransferBusy"
-              class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-600 text-slate-200 text-xs font-semibold disabled:opacity-50"
-              @click="clearSelectedMoviesFile"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-
-        <div
-          v-if="lastMoviesImportResult"
-          class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs text-emerald-100 space-y-1.5"
-        >
-          <p class="font-medium">
-            Imported {{ lastMoviesImportResult.imported_count }} movie{{ lastMoviesImportResult.imported_count === 1 ? '' : 's' }}.
-            Skipped {{ lastMoviesImportResult.skipped_count }} duplicate{{ lastMoviesImportResult.skipped_count === 1 ? '' : 's' }}.
-          </p>
-          <p
-            v-if="lastMoviesImportResult.skipped_titles.length > 0"
-            class="text-emerald-200/80"
-          >
-            Skipped: {{ lastMoviesImportResult.skipped_titles.join(', ') }}
-          </p>
         </div>
       </div>
     </section>
@@ -830,76 +967,26 @@
         </button>
       </div>
     </section>
-
-    <!-- Admin: Feature Film Settings -->
-    <section
-      class="rounded-2xl bg-navy-850 border border-navy-700/80 p-6 space-y-5"
-    >
-      <div>
-        <h2 class="text-lg font-bold text-white">Feature Film</h2>
-        <p class="text-xs text-slate-400">
-          Configure how many movies each member can nominate per group poll and manage pick history.
-        </p>
-      </div>
-
-      <form class="flex flex-col sm:flex-row sm:items-end gap-3" @submit.prevent="savePickerSettings">
-        <div class="max-w-xs flex-1">
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">
-            Max nominations per user (1–5)
-          </label>
-          <select
-            v-model.number="pickerMaxNominations"
-            class="w-full bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-          >
-            <option v-for="n in 5" :key="n" :value="n">
-              {{ n }} movie{{ n === 1 ? '' : 's' }} per user
-            </option>
-          </select>
-        </div>
-        <button
-          type="submit"
-          :disabled="savingPickerSettings"
-          class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
-        >
-          {{ savingPickerSettings ? 'Saving...' : 'Save Setting' }}
-        </button>
-      </form>
-
-      <div class="pt-4 border-t border-navy-700/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <div class="text-sm font-medium text-slate-200">Clear Group Pick History</div>
-          <div class="text-xs text-slate-400">
-            Removes all past group picker results. Does not affect an active open poll.
-          </div>
-        </div>
-        <button
-          type="button"
-          :disabled="clearingPickerHistory"
-          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-semibold disabled:opacity-50"
-          @click="clearPickerHistory"
-        >
-          <Trash2 class="h-4 w-4" />
-          {{ clearingPickerHistory ? 'Clearing...' : 'Clear All History' }}
-        </button>
-      </div>
-    </section>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { AlertTriangle, Download, Mail, Monitor, Moon, Pipette, Sun, Trash2, Upload } from 'lucide-vue-next'
+import ServerGroupsAdminCard from '@/components/ServerGroupsAdminCard.vue'
+import ServerUsersAdminCard from '@/components/ServerUsersAdminCard.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigStore } from '@/stores/config'
+import { useGroupsStore } from '@/stores/groups'
 import { useMembersStore } from '@/stores/members'
 import { PAGE_SIZE_OPTIONS, useMoviesStore } from '@/stores/movies'
 import { ACCENT_OPTIONS, normalizeHexColor, useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
-import type { AdminSettingsResponse, PickerSettingsResponse, PushStatusResponse, User, UserSettings } from '@/types'
+import type { AdminSettingsResponse, PickerSettingsResponse, PushStatusResponse, ServerUser, User, UserSettings } from '@/types'
 import { AVATAR_COLORS } from '@/utils/avatar'
 import {
   getExistingPushSubscription,
@@ -910,6 +997,7 @@ import {
 
 const auth = useAuthStore()
 const configStore = useConfigStore()
+const groupsStore = useGroupsStore()
 const router = useRouter()
 const membersStore = useMembersStore()
 const moviesStore = useMoviesStore()
@@ -953,7 +1041,71 @@ function onCustomHexBlur() {
   }
 }
 
-const activeTab = ref<'account' | 'admin'>('account')
+const activeTab = ref<'account' | 'group' | 'admin'>('account')
+const showGroupTab = computed(() => Boolean(groupsStore.activeGroup && groupsStore.isGroupAdmin))
+
+const groupForm = reactive({
+  name: '',
+  movie_list_heading: '',
+  logo_url: '',
+})
+const savingGroupDetails = ref(false)
+
+const serverUsers = ref<ServerUser[]>([])
+const loadingServerUsers = ref(false)
+const groupsCardRef = ref<InstanceType<typeof ServerGroupsAdminCard> | null>(null)
+
+function syncGroupForm() {
+  const grp = groupsStore.activeGroup
+  if (grp) {
+    groupForm.name = grp.name
+    groupForm.movie_list_heading = grp.movie_list_heading
+    groupForm.logo_url = grp.logo_url
+    pickerMaxNominations.value = grp.picker_max_nominations
+  }
+}
+
+async function loadServerUsers() {
+  if (!auth.isAdmin) return
+  loadingServerUsers.value = true
+  try {
+    const { data } = await api.get<ServerUser[]>('/admin/users')
+    serverUsers.value = data
+  } catch {
+    // Non-fatal
+  } finally {
+    loadingServerUsers.value = false
+  }
+}
+
+async function refreshServerAdminData() {
+  await loadServerUsers()
+  await groupsCardRef.value?.loadAllGroups()
+  syncGroupForm()
+  if (activeTab.value === 'group' && !showGroupTab.value) {
+    activeTab.value = auth.isAdmin ? 'admin' : 'account'
+  }
+}
+
+async function saveGroupDetails() {
+  const grp = groupsStore.activeGroup
+  if (!grp || !groupForm.name.trim()) return
+  savingGroupDetails.value = true
+  try {
+    await groupsStore.updateGroup(grp.id, {
+      name: groupForm.name.trim(),
+      movie_list_heading: groupForm.movie_list_heading.trim() || 'Shared Movie List',
+      logo_url: groupForm.logo_url.trim(),
+    })
+    syncGroupForm()
+    groupsCardRef.value?.loadAllGroups()
+    toast.success('Group details saved')
+  } catch (err) {
+    toast.error(extractApiError(err, 'Failed to save group details'))
+  } finally {
+    savingGroupDetails.value = false
+  }
+}
 
 const modeOptions: { id: ThemeMode; label: string; icon: typeof Moon }[] = [
   { id: 'dark', label: 'Dark', icon: Moon },
@@ -1138,14 +1290,19 @@ async function loadSettings() {
     pushSubscribed.value = Boolean(existing)
   }
 
-  if (auth.isAdmin) {
+  syncGroupForm()
+
+  if (showGroupTab.value) {
     try {
       const { data } = await api.get<PickerSettingsResponse>('/picker/settings')
       pickerMaxNominations.value = data.max_nominations
     } catch {
       // Keep default
     }
+  }
 
+  if (auth.isAdmin) {
+    void loadServerUsers()
     try {
       const { data } = await api.get<AdminSettingsResponse>('/admin/settings')
       applyAdminSettings(data)
@@ -1474,8 +1631,12 @@ async function confirmRestoreBackup() {
     try {
       const me = await api.get<User>('/auth/me')
       auth.updateLocalUser(me.data)
-      membersStore.fetchMembers().catch(() => {})
+      await groupsStore.fetchGroups()
+      if (groupsStore.hasGroups) {
+        membersStore.fetchMembers().catch(() => {})
+      }
       await loadSettings()
+      await refreshServerAdminData()
     } catch {
       auth.clearSession()
       router.replace('/login')
@@ -1549,6 +1710,23 @@ async function confirmImportMovies() {
     importingMovies.value = false
   }
 }
+
+watch(
+  () => groupsStore.activeGroupId,
+  () => {
+    syncGroupForm()
+    if (showGroupTab.value) {
+      api
+        .get<PickerSettingsResponse>('/picker/settings')
+        .then(({ data }) => {
+          pickerMaxNominations.value = data.max_nominations
+        })
+        .catch(() => {})
+    } else if (activeTab.value === 'group') {
+      activeTab.value = auth.isAdmin ? 'admin' : 'account'
+    }
+  }
+)
 
 onMounted(loadSettings)
 </script>

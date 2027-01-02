@@ -10,9 +10,9 @@
         Back to Shared Movie List
       </router-link>
 
-      <div v-if="movie && (auth.isAdmin || canDeleteMovie)" class="flex items-center gap-2">
+      <div v-if="movie && (groupsStore.isGroupAdmin || canDeleteMovie)" class="flex items-center gap-2">
         <button
-          v-if="auth.isAdmin"
+          v-if="groupsStore.isGroupAdmin"
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-200 border border-navy-700 bg-navy-850 hover:bg-navy-800 hover:text-white"
           @click="showEditModal = true"
@@ -309,7 +309,7 @@
                   <span class="text-sm font-semibold text-white">{{ review.user.display_name }}</span>
                   <span class="text-xs text-slate-500">{{ formatRelativeTime(review.updated_at) }}</span>
                 </div>
-                <div v-if="review.is_me || auth.isAdmin" class="flex items-center gap-2 text-xs">
+                <div v-if="review.is_me || groupsStore.isGroupAdmin" class="flex items-center gap-2 text-xs">
                   <button
                     v-if="review.is_me"
                     type="button"
@@ -385,6 +385,7 @@ import EditMovieModal from '@/components/EditMovieModal.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
+import { useGroupsStore } from '@/stores/groups'
 import { useToastStore } from '@/stores/toast'
 import type { MovieDetail, MovieRatingsResponse, ReviewItem, SkipItem } from '@/types'
 import { formatRelativeTime, formatRuntime } from '@/utils/formatDate'
@@ -392,6 +393,7 @@ import { formatRelativeTime, formatRuntime } from '@/utils/formatDate'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const groupsStore = useGroupsStore()
 const toast = useToastStore()
 
 const movie = ref<MovieDetail | null>(null)
@@ -410,7 +412,7 @@ const showEditModal = ref(false)
 const movieId = computed(() => Number(route.params.movieId))
 const myReview = computed(() => reviews.value.find((r) => r.is_me) || null)
 const canDeleteMovie = computed(
-  () => Boolean(movie.value && (auth.isAdmin || movie.value.added_by.id === auth.user?.id))
+  () => Boolean(movie.value && (groupsStore.isGroupAdmin || movie.value.added_by.id === auth.user?.id))
 )
 
 async function loadAll() {

@@ -5,7 +5,7 @@ from typing import Iterable, List, Optional
 
 from sqlmodel import Session, select
 
-from app.models import Movie, Notification, PushSubscription, Rating, User, UserSettings, utcnow
+from app.models import Group, GroupMember, Movie, Notification, PushSubscription, Rating, User, UserSettings, utcnow
 from app.services.runtime_settings import get_effective_vapid_subject
 from app.services.secrets import get_or_create_vapid_keys
 
@@ -15,18 +15,33 @@ logger = logging.getLogger(__name__)
 def _recipient_ids_for_pref(
     session: Session,
     *,
+    group_id: int,
     actor_user_id: int,
     pref_field: str,
     default_enabled: bool,
     restrict_to_ids: Optional[set[int]] = None,
 ) -> List[int]:
-    """Return active user IDs (excluding actor) who have the given preference enabled."""
-    query = select(User).where(User.is_active == True)  # noqa: E712
-    users = session.exec(query).all()
+    """Return active group member IDs (excluding actor) who have the given preference enabled."""
+    member_user_ids = list(
+        session.exec(
+            select(GroupMember.user_id).where(GroupMember.group_id == group_id)
+        ).all()
+    )
+    if not member_user_ids:
+        return []
+
+    users = session.exec(
+        select(User).where(
+            User.is_active == True,  # noqa: E712
+            User.id.in_(member_user_ids),  # type: ignore[attr-defined]
+        )
+    ).all()
     if not users:
         return []
 
-    settings_rows = session.exec(select(UserSettings)).all()
+    settings_rows = session.exec(
+        select(UserSettings).where(UserSettings.user_id.in_(member_user_ids))  # type: ignore[attr-defined]
+    ).all()
     settings_map = {s.user_id: s for s in settings_rows}
 
     recipients: List[int] = []
@@ -119,6 +134,7 @@ def send_web_push_to_users(
 def _dispatch(
     session: Session,
     *,
+    group_id: Optional[int],
     recipient_ids: List[int],
     actor_user_id: int,
     movie_id: int,
@@ -135,6 +151,7 @@ def _dispatch(
         session.add(
             Notification(
                 user_id=uid,
+                group_id=group_id,
                 actor_user_id=actor_user_id,
                 movie_id=movie_id,
                 type=notif_type,
@@ -158,12 +175,25 @@ def _dispatch(
     return len(recipient_ids)
 
 
-def notify_new_movie(session: Session, actor: User, movie: Movie) -> int:
-    """Notify members with `notification_new_movies` enabled when a movie is added."""
+def _format_title(base_title: str, group: Optional[Group]) -> str:
+    if group and group.name.strip():
+        return f"{group.name.strip()} · {base_title}"
+    return base_title
+
+
+def notify_new_movie(
+    session: Session,
+    actor: User,
+    movie: Movie,
+    group: Optional[Group] = None,
+) -> int:
+    """Notify group members with `notification_new_movies` enabled when a movie is added."""
     if actor.id is None or movie.id is None:
         return 0
+    resolved_group = group or session.get(Group, movie.group_id)
     recipients = _recipient_ids_for_pref(
         session,
+        group_id=movie.group_id,
         actor_user_id=actor.id,
         pref_field="notification_new_movies",
         default_enabled=True,
@@ -171,23 +201,30 @@ def notify_new_movie(session: Session, actor: User, movie: Movie) -> int:
     year_suffix = f" ({movie.release_year})" if movie.release_year else ""
     return _dispatch(
         session,
+        group_id=movie.group_id,
         recipient_ids=recipients,
         actor_user_id=actor.id,
         movie_id=movie.id,
         notif_type="new_movie",
-        title="New movie added",
+        title=_format_title("New movie added", resolved_group),
         body=f"{actor.display_name} added {movie.title}{year_suffix}",
-        link=f"/movies/{movie.id}",
+        link=f"/movies/{movie.id}?group={movie.group_id}",
     )
 
 
-def notify_new_rating(session: Session, actor: User, movie: Movie) -> int:
-    """Notify members who have rated this movie and enabled `notification_new_ratings`.
+def notify_new_rating(
+    session: Session,
+    actor: User,
+    movie: Movie,
+    group: Optional[Group] = None,
+) -> int:
+    """Notify group members who have rated this movie and enabled `notification_new_ratings`.
 
     Intentionally omits the numeric score so push previews never spoil blind ratings.
     """
     if actor.id is None or movie.id is None:
         return 0
+    resolved_group = group or session.get(Group, movie.group_id)
     rated_user_ids = set(
         session.exec(
             select(Rating.user_id).where(Rating.movie_id == movie.id)
@@ -195,6 +232,7 @@ def notify_new_rating(session: Session, actor: User, movie: Movie) -> int:
     )
     recipients = _recipient_ids_for_pref(
         session,
+        group_id=movie.group_id,
         actor_user_id=actor.id,
         pref_field="notification_new_ratings",
         default_enabled=False,
@@ -202,33 +240,42 @@ def notify_new_rating(session: Session, actor: User, movie: Movie) -> int:
     )
     return _dispatch(
         session,
+        group_id=movie.group_id,
         recipient_ids=recipients,
         actor_user_id=actor.id,
         movie_id=movie.id,
         notif_type="new_rating",
-        title="New rating",
+        title=_format_title("New rating", resolved_group),
         body=f"{actor.display_name} rated {movie.title}",
-        link=f"/movies/{movie.id}",
+        link=f"/movies/{movie.id}?group={movie.group_id}",
     )
 
 
-def notify_new_review(session: Session, actor: User, movie: Movie) -> int:
-    """Notify members with `notification_new_reviews` enabled when a review is posted."""
+def notify_new_review(
+    session: Session,
+    actor: User,
+    movie: Movie,
+    group: Optional[Group] = None,
+) -> int:
+    """Notify group members with `notification_new_reviews` enabled when a review is posted."""
     if actor.id is None or movie.id is None:
         return 0
+    resolved_group = group or session.get(Group, movie.group_id)
     recipients = _recipient_ids_for_pref(
         session,
+        group_id=movie.group_id,
         actor_user_id=actor.id,
         pref_field="notification_new_reviews",
         default_enabled=False,
     )
     return _dispatch(
         session,
+        group_id=movie.group_id,
         recipient_ids=recipients,
         actor_user_id=actor.id,
         movie_id=movie.id,
         notif_type="new_review",
-        title="New review",
+        title=_format_title("New review", resolved_group),
         body=f"{actor.display_name} reviewed {movie.title}",
-        link=f"/movies/{movie.id}",
+        link=f"/movies/{movie.id}?group={movie.group_id}",
     )

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useGroupsStore } from '@/stores/groups'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -19,7 +20,6 @@ const routes: RouteRecordRaw[] = [
     path: '/register',
     name: 'Register',
     component: () => import('@/views/RegisterView.vue'),
-    meta: { guestOnly: true },
   },
   {
     path: '/reset-password',
@@ -33,6 +33,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     children: [
       { path: '', redirect: '/movies' },
+      {
+        path: 'no-groups',
+        name: 'NoGroups',
+        component: () => import('@/views/NoGroupsView.vue'),
+        meta: { allowNoGroup: true },
+      },
       {
         path: 'movies',
         name: 'Movies',
@@ -62,11 +68,13 @@ const routes: RouteRecordRaw[] = [
         path: 'notifications',
         name: 'Notifications',
         component: () => import('@/views/NotificationsView.vue'),
+        meta: { allowNoGroup: true },
       },
       {
         path: 'settings',
         name: 'Settings',
         component: () => import('@/views/SettingsView.vue'),
+        meta: { allowNoGroup: true },
       },
     ],
   },
@@ -100,6 +108,40 @@ router.beforeEach(async (to) => {
   if (to.meta.guestOnly && auth.isAuthenticated) {
     return { name: 'Movies' }
   }
+
+  if (auth.isAuthenticated) {
+    const groupsStore = useGroupsStore()
+    if (!groupsStore.loaded) {
+      try {
+        await groupsStore.fetchGroups()
+      } catch {
+        // Ignore transient errors
+      }
+    }
+
+    // Handle deep-link ?group=<id> (e.g. from web/PWA/Android notifications)
+    const rawGroup = to.query.group
+    const groupParam = Array.isArray(rawGroup) ? rawGroup[0] : rawGroup
+    if (groupParam) {
+      const targetGroupId = Number(groupParam)
+      if (
+        Number.isInteger(targetGroupId) &&
+        targetGroupId > 0 &&
+        groupsStore.groups.some((g) => g.id === targetGroupId) &&
+        groupsStore.activeGroupId !== targetGroupId
+      ) {
+        groupsStore.setActiveGroup(targetGroupId)
+      }
+    }
+
+    if (!groupsStore.hasGroups && !to.meta.allowNoGroup && to.name !== 'Register') {
+      return { name: 'NoGroups' }
+    }
+    if (groupsStore.hasGroups && to.name === 'NoGroups') {
+      return { name: 'Movies' }
+    }
+  }
+
   return true
 })
 

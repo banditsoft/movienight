@@ -86,7 +86,15 @@
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-white">{{ item.title }}</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-sm font-semibold text-white truncate">{{ item.title }}</span>
+              <span
+                v-if="item.group_name && groupsStore.hasMultipleGroups"
+                class="px-1.5 py-0.5 rounded bg-navy-800 border border-navy-700 text-[10px] font-medium text-slate-300 shrink-0"
+              >
+                {{ item.group_name }}
+              </span>
+            </div>
             <span class="text-[11px] text-slate-400 shrink-0">{{ formatRelative(item.created_at) }}</span>
           </div>
           <p class="text-sm text-slate-300 mt-0.5 break-words">{{ item.body }}</p>
@@ -102,11 +110,13 @@ import { useRouter } from 'vue-router'
 import { Bell, CheckCheck, Clapperboard, MessageSquare, Star, Trash2 } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { extractApiError } from '@/services/api'
+import { useGroupsStore } from '@/stores/groups'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useToastStore } from '@/stores/toast'
 import type { NotificationItem } from '@/types'
 
 const router = useRouter()
+const groupsStore = useGroupsStore()
 const notificationsStore = useNotificationsStore()
 const toast = useToastStore()
 
@@ -133,6 +143,13 @@ function formatRelative(iso: string): string {
 async function openNotification(item: NotificationItem) {
   if (!item.is_read) {
     await notificationsStore.markRead(item.id)
+  }
+  if (
+    item.group_id &&
+    groupsStore.groups.some((g) => g.id === item.group_id) &&
+    groupsStore.activeGroupId !== item.group_id
+  ) {
+    groupsStore.setActiveGroup(item.group_id)
   }
   router.push(item.link || '/movies')
 }

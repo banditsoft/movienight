@@ -45,6 +45,9 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = null
     user.value = null
     setStoredToken(null)
+    import('@/stores/groups').then(({ useGroupsStore }) => useGroupsStore().reset())
+    import('@/stores/movies').then(({ useMoviesStore }) => useMoviesStore().reset())
+    import('@/stores/members').then(({ useMembersStore }) => useMembersStore().reset())
   }
 
   onUnauthorized(() => {
@@ -79,6 +82,8 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = data
       hasUsers.value = true
       startHeartbeat()
+      const { useGroupsStore } = await import('@/stores/groups')
+      await useGroupsStore().fetchGroups()
     } catch {
       clearSession()
       await checkBootstrapStatus(true)
@@ -91,14 +96,24 @@ export const useAuthStore = defineStore('auth', () => {
     email: string
     display_name: string
     password: string
+    group_name?: string
   }): Promise<void> {
     const { data } = await api.post<AuthResponse>('/auth/setup', payload)
     setSession(data)
+    const { useGroupsStore } = await import('@/stores/groups')
+    await useGroupsStore().fetchGroups(data.joined_group_id ?? null)
   }
 
-  async function login(email: string, password: string): Promise<void> {
-    const { data } = await api.post<AuthResponse>('/auth/login', { email, password })
+  async function login(email: string, password: string, inviteToken?: string): Promise<AuthResponse> {
+    const payload: { email: string; password: string; invite_token?: string } = { email, password }
+    if (inviteToken && inviteToken.trim()) {
+      payload.invite_token = inviteToken.trim()
+    }
+    const { data } = await api.post<AuthResponse>('/auth/login', payload)
     setSession(data)
+    const { useGroupsStore } = await import('@/stores/groups')
+    await useGroupsStore().fetchGroups(data.joined_group_id ?? null)
+    return data
   }
 
   async function registerWithInvite(payload: {
@@ -106,9 +121,12 @@ export const useAuthStore = defineStore('auth', () => {
     display_name: string
     email: string
     password: string
-  }): Promise<void> {
+  }): Promise<AuthResponse> {
     const { data } = await api.post<AuthResponse>('/auth/register', payload)
     setSession(data)
+    const { useGroupsStore } = await import('@/stores/groups')
+    await useGroupsStore().fetchGroups(data.joined_group_id ?? null)
+    return data
   }
 
   async function completePasswordReset(resetToken: string, newPassword: string): Promise<void> {
@@ -117,6 +135,8 @@ export const useAuthStore = defineStore('auth', () => {
       new_password: newPassword,
     })
     setSession(data)
+    const { useGroupsStore } = await import('@/stores/groups')
+    await useGroupsStore().fetchGroups()
   }
 
   async function logout(): Promise<void> {

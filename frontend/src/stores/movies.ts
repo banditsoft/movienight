@@ -138,6 +138,17 @@ export const useMoviesStore = defineStore('movies', () => {
     await fetchMovies()
   }
 
+  function reset() {
+    items.value = []
+    total.value = 0
+    page.value = 1
+    totalPages.value = 1
+    counts.value = { all: 0, watched: 0, unwatched: 0 }
+    search.value = ''
+    statusFilter.value = 'all'
+    error.value = null
+  }
+
   return {
     items,
     total,
@@ -158,5 +169,6 @@ export const useMoviesStore = defineStore('movies', () => {
     addManualMovie,
     importTMDBMovie,
     deleteMovie,
+    reset,
   }
 })

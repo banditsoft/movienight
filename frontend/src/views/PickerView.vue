@@ -392,7 +392,7 @@
             </div>
 
             <button
-              v-if="auth.isAdmin"
+              v-if="groupsStore.isGroupAdmin"
               type="button"
               class="p-2 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-navy-800"
               title="Remove history entry (Admin)"
@@ -520,7 +520,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Check,
   CheckCircle2,
@@ -542,11 +542,13 @@ import SpinningWheel, { type WheelSliceItem } from '@/components/SpinningWheel.v
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
+import { useGroupsStore } from '@/stores/groups'
 import { useToastStore } from '@/stores/toast'
 import type { MovieListResponse, MovieSummary, PickerStateResponse } from '@/types'
 import { formatRelativeTime } from '@/utils/formatDate'
 
 const auth = useAuthStore()
+const groupsStore = useGroupsStore()
 const toast = useToastStore()
 
 const slicePalette = [
@@ -727,10 +729,31 @@ async function loadCatalog() {
   }
 }
 
+function disconnectWebSocket() {
+  if (reconnectTimer) {
+    window.clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  if (pingTimer) {
+    window.clearInterval(pingTimer)
+    pingTimer = null
+  }
+  if (ws) {
+    const old = ws
+    ws = null
+    old.onclose = null
+    old.onerror = null
+    old.onmessage = null
+    old.close()
+  }
+  wsConnected.value = false
+}
+
 function connectWebSocket() {
-  if (unmounted || !auth.token) return
+  if (unmounted || !auth.token || !groupsStore.activeGroupId) return
+  disconnectWebSocket()
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const url = `${proto}//${window.location.host}/api/picker/ws?token=${encodeURIComponent(auth.token)}`
+  const url = `${proto}//${window.location.host}/api/picker/ws?token=${encodeURIComponent(auth.token)}&group_id=${groupsStore.activeGroupId}`
   try {
     ws = new WebSocket(url)
   } catch {
@@ -838,6 +861,23 @@ function handleVisibilityChange() {
     }
   }
 }
+
+watch(
+  () => groupsStore.activeGroupId,
+  (nextId, prevId) => {
+    if (nextId && nextId !== prevId) {
+      lastSpunRoundId = null
+      pickerState.value = null
+      catalog.value = []
+      soloWinner.value = null
+      loading.value = true
+      disconnectWebSocket()
+      void fetchState()
+      void loadCatalog()
+      connectWebSocket()
+    }
+  }
+)
 
 onMounted(() => {
   void fetchState()

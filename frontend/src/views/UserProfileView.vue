@@ -142,10 +142,12 @@ import { useRoute } from 'vue-router'
 import { ArrowLeft, Film, Lock } from 'lucide-vue-next'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { api, extractApiError } from '@/services/api'
+import { useGroupsStore } from '@/stores/groups'
 import type { MemberProfile } from '@/types'
 import { formatDate, formatRelativeTime } from '@/utils/formatDate'
 
 const route = useRoute()
+const groupsStore = useGroupsStore()
 const profile = ref<MemberProfile | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -164,5 +166,5 @@ async function load() {
 }
 
 onMounted(load)
-watch(() => route.params.userId, load)
+watch(() => [route.params.userId, groupsStore.activeGroupId], load)
 </script>

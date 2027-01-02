@@ -17,10 +17,52 @@ export interface AuthResponse {
   access_token: string
   token_type: string
   user: User
+  joined_group_id?: number | null
+}
+
+export interface GroupSummary {
+  id: number
+  name: string
+  movie_list_heading: string
+  logo_url: string
+  picker_max_nominations: number
+  is_admin: boolean
+  is_member: boolean
+  member_count: number
+  movie_count: number
+  created_at: string
+}
+
+export interface GroupCreatePayload {
+  name: string
+  movie_list_heading?: string
+  logo_url?: string
+  picker_max_nominations?: number
+  include_self?: boolean
+  member_ids?: number[]
+}
+
+export interface GroupUpdatePayload {
+  name?: string
+  movie_list_heading?: string
+  logo_url?: string
+  picker_max_nominations?: number
+}
+
+export interface UserGroupBadge {
+  id: number
+  name: string
+  is_admin: boolean
+}
+
+export interface ServerUser extends User {
+  groups: UserGroupBadge[]
 }
 
 export interface Invite {
   id: number
+  group_id: number
+  group_name: string
   token: string
   display_name: string
   email: string | null
@@ -36,10 +78,17 @@ export interface Invite {
 
 export interface InviteValidation {
   valid: boolean
+  group_id: number | null
+  group_name: string | null
   display_name: string | null
   email: string | null
   expires_at: string | null
   message: string | null
+}
+
+export interface InviteAcceptResponse {
+  group: GroupSummary
+  already_member: boolean
 }
 
 export interface MovieSummary {
@@ -163,6 +212,7 @@ export interface SkipItem {
 
 export interface Member extends UserBrief {
   email: string | null
+  is_group_admin: boolean
   is_active: boolean
   last_seen_at: string | null
   created_at: string
@@ -196,6 +246,8 @@ export interface UserSettings {
 
 export interface NotificationItem {
   id: number
+  group_id: number | null
+  group_name: string | null
   type: 'new_movie' | 'new_rating' | 'new_review' | string
   title: string
   body: string

@@ -11,6 +11,8 @@ from sqlmodel import Session, SQLModel, select
 from app.models import (
     AppSecret,
     AppSetting,
+    Group,
+    GroupMember,
     Invite,
     Movie,
     Notification,
@@ -37,7 +39,8 @@ from app.services.secrets import init_app_secrets, reset_secret_caches
 logger = logging.getLogger(__name__)
 
 BACKUP_FORMAT = "movienight-backup"
-BACKUP_SCHEMA_VERSION = 1
+BACKUP_SCHEMA_VERSION = 2
+SUPPORTED_BACKUP_SCHEMA_VERSIONS = {1, 2}
 MOVIES_EXPORT_FORMAT = "movienight-movies"
 MOVIES_EXPORT_SCHEMA_VERSION = 1
 MAX_BACKUP_BYTES = 25 * 1024 * 1024  # 25 MB
@@ -45,6 +48,8 @@ MAX_BACKUP_BYTES = 25 * 1024 * 1024  # 25 MB
 # Ordered parent-before-child so inserts satisfy foreign keys; deletes run in reverse.
 BACKUP_MODELS: List[Type[SQLModel]] = [
     User,
+    Group,
+    GroupMember,
     UserSettings,
     Invite,
     PasswordResetToken,
@@ -139,15 +144,81 @@ def parse_backup_bytes(raw_bytes: bytes) -> Dict[str, Any]:
     return payload
 
 
+def _upgrade_v1_tables(tables: Dict[str, Any]) -> Dict[str, Any]:
+    """Migrate a schema_version=1 backup's tables into v2 multi-group shape in memory."""
+    upgraded = {k: list(v) if isinstance(v, list) else v for k, v in tables.items()}
+    now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+    app_settings_map: Dict[str, str] = {}
+    for row in upgraded.get("app_settings", []) if isinstance(upgraded.get("app_settings"), list) else []:
+        if isinstance(row, dict) and isinstance(row.get("key"), str) and isinstance(row.get("value"), str):
+            app_settings_map[row["key"]] = row["value"]
+
+    default_name = (app_settings_map.get("branding.sidebar_heading") or "Movie Night").strip()[:100] or "Movie Night"
+    default_heading = (app_settings_map.get("branding.movie_list_heading") or "Shared Movie List").strip()[:100] or "Shared Movie List"
+    default_logo = (app_settings_map.get("branding.sidebar_logo_url") or "").strip()[:255]
+    try:
+        max_noms = max(1, min(5, int(app_settings_map.get("picker_max_nominations", "1"))))
+    except (ValueError, TypeError):
+        max_noms = 1
+
+    users_rows = upgraded.get("users") if isinstance(upgraded.get("users"), list) else []
+    admin_uid = None
+    for u in users_rows:
+        if isinstance(u, dict) and u.get("is_admin") is True and u.get("id") is not None:
+            admin_uid = u["id"]
+            break
+    if admin_uid is None and users_rows and isinstance(users_rows[0], dict):
+        admin_uid = users_rows[0].get("id")
+
+    if not upgraded.get("groups"):
+        upgraded["groups"] = [
+            {
+                "id": 1,
+                "name": default_name,
+                "movie_list_heading": default_heading,
+                "logo_url": default_logo,
+                "picker_max_nominations": max_noms,
+                "created_by_user_id": admin_uid,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            }
+        ]
+
+    if not upgraded.get("group_members"):
+        upgraded["group_members"] = [
+            {
+                "id": idx + 1,
+                "group_id": 1,
+                "user_id": u["id"],
+                "is_admin": bool(u.get("is_admin", False)),
+                "joined_at": u.get("created_at") or now_iso,
+            }
+            for idx, u in enumerate(users_rows)
+            if isinstance(u, dict) and u.get("id") is not None
+        ]
+
+    for tbl in ("movies", "invites", "picker_rounds", "notifications"):
+        raw = upgraded.get(tbl)
+        if isinstance(raw, list):
+            upgraded[tbl] = [
+                {**row, "group_id": row.get("group_id", 1)} if isinstance(row, dict) else row
+                for row in raw
+            ]
+
+    return upgraded
+
+
 def _validate_and_prepare_rows(payload: Dict[str, Any]) -> Tuple[List[Tuple[Type[SQLModel], List[Dict[str, Any]]]], Dict[str, int]]:
     if payload.get("format") != BACKUP_FORMAT:
         raise BackupValidationError(
             f"Unsupported backup format. Expected '{BACKUP_FORMAT}'."
         )
-    if payload.get("schema_version") != BACKUP_SCHEMA_VERSION:
+    schema_version = payload.get("schema_version")
+    if schema_version not in SUPPORTED_BACKUP_SCHEMA_VERSIONS:
         raise BackupValidationError(
-            f"Unsupported backup schema version: {payload.get('schema_version')!r}. "
-            f"Expected {BACKUP_SCHEMA_VERSION}."
+            f"Unsupported backup schema version: {schema_version!r}. "
+            f"Expected {BACKUP_SCHEMA_VERSION} (or legacy v1)."
         )
 
     tables = payload.get("tables")
@@ -159,6 +230,9 @@ def _validate_and_prepare_rows(payload: Dict[str, Any]) -> Tuple[List[Tuple[Type
         raise BackupValidationError(
             f"Backup contains unknown table(s): {', '.join(unknown_tables)}"
         )
+
+    if schema_version == 1:
+        tables = _upgrade_v1_tables(tables)
 
     users_rows = tables.get("users")
     if not isinstance(users_rows, list) or len(users_rows) == 0:
@@ -282,9 +356,13 @@ def _normalize_title(title: str) -> str:
     return title.strip().lower()
 
 
-def export_movies(session: Session) -> Dict[str, Any]:
-    """Serialize only the shared movie list into a portable JSON-compatible dictionary."""
-    movies = session.exec(select(Movie).order_by(Movie.created_at.asc(), Movie.id.asc())).all()
+def export_movies(session: Session, group_id: int) -> Dict[str, Any]:
+    """Serialize a group's movie list into a portable JSON-compatible dictionary."""
+    movies = session.exec(
+        select(Movie)
+        .where(Movie.group_id == group_id)
+        .order_by(Movie.created_at.asc(), Movie.id.asc())
+    ).all()
     items = [
         {
             "title": movie.title,
@@ -310,9 +388,9 @@ def export_movies(session: Session) -> Dict[str, Any]:
     }
 
 
-def export_movies_bytes(session: Session) -> bytes:
+def export_movies_bytes(session: Session, group_id: int) -> bytes:
     """Return formatted UTF-8 JSON bytes for movie list download."""
-    payload = export_movies(session)
+    payload = export_movies(session, group_id)
     return json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
 
 
@@ -361,8 +439,8 @@ def _clean_genres(raw: Dict[str, Any], idx: int) -> str | None:
     raise BackupValidationError(f"Movie at index {idx} has invalid 'genres' (expected list of strings).")
 
 
-def import_movies(session: Session, payload: Dict[str, Any], admin_user: User) -> Dict[str, Any]:
-    """Import movies from a portable movie list JSON file, skipping duplicate titles/IDs."""
+def import_movies(session: Session, payload: Dict[str, Any], admin_user: User, group_id: int) -> Dict[str, Any]:
+    """Import movies from a portable movie list JSON file into a group, skipping duplicates."""
     if payload.get("format") != MOVIES_EXPORT_FORMAT:
         raise BackupValidationError(
             f"Unsupported movie list format. Expected '{MOVIES_EXPORT_FORMAT}'."
@@ -411,7 +489,7 @@ def import_movies(session: Session, payload: Dict[str, Any], admin_user: User) -
             }
         )
 
-    existing_movies = session.exec(select(Movie)).all()
+    existing_movies = session.exec(select(Movie).where(Movie.group_id == group_id)).all()
     seen_titles = {_normalize_title(m.title) for m in existing_movies if m.title}
     seen_tmdb_ids = {m.tmdb_id for m in existing_movies if m.tmdb_id is not None}
     seen_imdb_ids = {m.imdb_id for m in existing_movies if m.imdb_id is not None}
@@ -442,6 +520,7 @@ def import_movies(session: Session, payload: Dict[str, Any], admin_user: User) -
         to_add.append(
             Movie(
                 **entry,
+                group_id=group_id,
                 added_by_user_id=admin_user.id,
                 created_at=now,
                 updated_at=now,

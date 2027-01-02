@@ -21,6 +21,11 @@ export const useMembersStore = defineStore('members', () => {
     }
   }
 
+  function reset() {
+    members.value = []
+    loading.value = false
+  }
+
   return {
     members,
     activeMembers,
@@ -28,5 +33,6 @@ export const useMembersStore = defineStore('members', () => {
     onlineMembers,
     onlineCount,
     fetchMembers,
+    reset,
   }
 })

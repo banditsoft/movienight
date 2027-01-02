@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
 
 from app.core.database import get_session
-from app.core.security import get_current_user
+from app.core.security import GroupContext, get_current_group_context
 from app.models import Movie, SkipLog, User, utcnow
 from app.schemas import SkipOut, SkipUpsertRequest
 from app.services.helpers import user_to_brief
@@ -16,10 +16,11 @@ router = APIRouter(prefix="/movies/{movie_id}/skips", tags=["Skips"])
 @router.get("", response_model=List[SkipOut])
 def list_movie_skips(
     movie_id: int,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
-    if not session.get(Movie, movie_id):
+    movie = session.get(Movie, movie_id)
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
 
     skips = session.exec(
@@ -36,7 +37,7 @@ def list_movie_skips(
             movie_id=s.movie_id,
             user=user_to_brief(user_map[s.user_id]),
             reason=s.reason,
-            is_me=s.user_id == current_user.id,
+            is_me=s.user_id == ctx.user.id,
             skipped_at=s.skipped_at,
         )
         for s in skips
@@ -48,14 +49,15 @@ def list_movie_skips(
 def upsert_skip(
     movie_id: int,
     payload: SkipUpsertRequest = SkipUpsertRequest(),
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
-    if not session.get(Movie, movie_id):
+    movie = session.get(Movie, movie_id)
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
 
     existing = session.exec(
-        select(SkipLog).where(SkipLog.movie_id == movie_id, SkipLog.user_id == current_user.id)
+        select(SkipLog).where(SkipLog.movie_id == movie_id, SkipLog.user_id == ctx.user.id)
     ).first()
     if existing:
         existing.reason = payload.reason
@@ -66,7 +68,7 @@ def upsert_skip(
         skip = existing
     else:
         skip = SkipLog(
-            user_id=current_user.id,  # type: ignore[arg-type]
+            user_id=ctx.user.id,  # type: ignore[arg-type]
             movie_id=movie_id,
             reason=payload.reason,
             skipped_at=utcnow(),
@@ -78,7 +80,7 @@ def upsert_skip(
     return SkipOut(
         id=skip.id,  # type: ignore[arg-type]
         movie_id=skip.movie_id,
-        user=user_to_brief(current_user),
+        user=user_to_brief(ctx.user),
         reason=skip.reason,
         is_me=True,
         skipped_at=skip.skipped_at,
@@ -88,11 +90,14 @@ def upsert_skip(
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def delete_my_skip(
     movie_id: int,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
+    movie = session.get(Movie, movie_id)
+    if not movie or movie.group_id != ctx.group_id:
+        raise HTTPException(status_code=404, detail="Movie not found")
     existing = session.exec(
-        select(SkipLog).where(SkipLog.movie_id == movie_id, SkipLog.user_id == current_user.id)
+        select(SkipLog).where(SkipLog.movie_id == movie_id, SkipLog.user_id == ctx.user.id)
     ).first()
     if not existing:
         raise HTTPException(status_code=404, detail="Skip entry not found")

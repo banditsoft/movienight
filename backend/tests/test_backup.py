@@ -67,7 +67,8 @@ def test_admin_backup_export_and_import_roundtrip(client: TestClient, admin_user
     backup_bytes = export_resp.content
     backup_data = json.loads(backup_bytes)
     assert backup_data["format"] == "movienight-backup"
-    assert backup_data["schema_version"] == 1
+    assert backup_data["schema_version"] == 2
+    assert len(backup_data["tables"]["groups"]) == 1
     assert len(backup_data["tables"]["movies"]) == 1
     assert backup_data["tables"]["movies"][0]["title"] == "Arrival"
     assert "app_secrets" in backup_data["tables"]

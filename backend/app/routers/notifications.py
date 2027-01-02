@@ -6,7 +6,7 @@ from sqlmodel import Session, delete, func, select
 
 from app.core.database import get_session
 from app.core.security import get_current_user
-from app.models import Notification, PushSubscription, User, utcnow
+from app.models import Group, Notification, PushSubscription, User, utcnow
 from app.schemas import (
     NotificationListResponse,
     NotificationOut,
@@ -49,9 +49,17 @@ def list_notifications(
         actors = session.exec(select(User).where(User.id.in_(actor_ids))).all()  # type: ignore[attr-defined]
         actor_map = {u.id: u for u in actors if u.id is not None}
 
+    group_ids = {r.group_id for r in rows if r.group_id is not None}
+    group_map: Dict[int, str] = {}
+    if group_ids:
+        groups = session.exec(select(Group).where(Group.id.in_(group_ids))).all()  # type: ignore[attr-defined]
+        group_map = {g.id: g.name for g in groups if g.id is not None}
+
     items = [
         NotificationOut(
             id=r.id,  # type: ignore[arg-type]
+            group_id=r.group_id,
+            group_name=group_map.get(r.group_id) if r.group_id is not None else None,
             type=r.type,
             title=r.title,
             body=r.body,

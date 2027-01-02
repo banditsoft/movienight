@@ -15,7 +15,7 @@ from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.core.database import get_engine, get_session
-from app.routers import admin_settings, auth, backup, email, invites, movies, notifications, picker, ratings, reviews, skips, users
+from app.routers import admin_settings, auth, backup, email, groups, invites, movies, notifications, picker, ratings, reviews, skips, users
 from app.services.runtime_settings import get_effective_branding, get_effective_smtp, load_runtime_settings
 from app.services.secrets import init_app_secrets
 
@@ -119,6 +119,7 @@ app.include_router(admin_settings.router, prefix=API_PREFIX)
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(backup.router, prefix=API_PREFIX)
 app.include_router(email.router, prefix=API_PREFIX)
+app.include_router(groups.router, prefix=API_PREFIX)
 app.include_router(invites.router, prefix=API_PREFIX)
 app.include_router(movies.router, prefix=API_PREFIX)
 app.include_router(notifications.router, prefix=API_PREFIX)

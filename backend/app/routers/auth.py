@@ -15,7 +15,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import Invite, PasswordResetToken, User, UserSettings, utcnow
+from app.models import Group, GroupMember, Invite, PasswordResetToken, User, UserSettings, utcnow
 from app.schemas import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -27,7 +27,7 @@ from app.schemas import (
     UserOut,
 )
 from app.services.email import send_password_reset_email
-from app.services.runtime_settings import get_effective_smtp
+from app.services.runtime_settings import get_effective_branding, get_effective_smtp
 from app.services.backup import (
     MAX_BACKUP_BYTES,
     BackupValidationError,
@@ -98,10 +98,33 @@ def first_run_setup(payload: SetupRequest, session: Session = Depends(get_sessio
         )
 
     session.add(UserSettings(user_id=user.id))  # type: ignore[arg-type]
+
+    branding = get_effective_branding(session)
+    initial_group_name = (payload.group_name or "").strip() or branding["sidebar_heading"] or "Movie Night"
+    group = Group(
+        name=initial_group_name,
+        movie_list_heading=branding["movie_list_heading"],
+        logo_url=branding["sidebar_logo_url"],
+        picker_max_nominations=1,
+        created_by_user_id=user.id,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(group)
+    session.flush()
+    session.add(
+        GroupMember(
+            group_id=group.id,  # type: ignore[arg-type]
+            user_id=user.id,  # type: ignore[arg-type]
+            is_admin=True,
+            joined_at=now,
+        )
+    )
     session.commit()
+    session.refresh(group)
 
     token = create_access_token(user.id)  # type: ignore[arg-type]
-    return TokenResponse(access_token=token, user=_user_out(user))
+    return TokenResponse(access_token=token, user=_user_out(user), joined_group_id=group.id)
 
 
 @router.post("/setup/restore")
@@ -154,13 +177,53 @@ def login(payload: LoginRequest, session: Session = Depends(get_session)):
             detail="Account is deactivated",
         )
 
-    user.last_seen_at = utcnow()
+    now = utcnow()
+    joined_group_id = None
+    if payload.invite_token and payload.invite_token.strip():
+        invite = session.exec(
+            select(Invite).where(Invite.token == payload.invite_token.strip())
+        ).first()
+        if not invite:
+            raise HTTPException(status_code=400, detail="Invalid invitation token")
+        if invite.used_at is not None:
+            raise HTTPException(status_code=400, detail="This invitation has already been used")
+        if invite.expires_at < now:
+            raise HTTPException(status_code=400, detail="This invitation has expired")
+        group = session.get(Group, invite.group_id)
+        if not group:
+            raise HTTPException(status_code=404, detail="The movie group for this invitation no longer exists")
+        if invite.email and invite.email.strip().lower() != user.email.strip().lower():
+            raise HTTPException(
+                status_code=403,
+                detail="This invitation was created for a different email address",
+            )
+        existing_mem = session.exec(
+            select(GroupMember).where(
+                GroupMember.group_id == invite.group_id,
+                GroupMember.user_id == user.id,
+            )
+        ).first()
+        if not existing_mem:
+            session.add(
+                GroupMember(
+                    group_id=invite.group_id,
+                    user_id=user.id,  # type: ignore[arg-type]
+                    is_admin=False,
+                    joined_at=now,
+                )
+            )
+        invite.used_at = now
+        invite.used_by_user_id = user.id
+        session.add(invite)
+        joined_group_id = invite.group_id
+
+    user.last_seen_at = now
     session.add(user)
     session.commit()
     session.refresh(user)
 
     token = create_access_token(user.id)  # type: ignore[arg-type]
-    return TokenResponse(access_token=token, user=_user_out(user))
+    return TokenResponse(access_token=token, user=_user_out(user), joined_group_id=joined_group_id)
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -174,13 +237,18 @@ def register_with_invite(payload: RegisterRequest, session: Session = Depends(ge
         raise HTTPException(status_code=400, detail="This invitation has already been used")
     if invite.expires_at < utcnow():
         raise HTTPException(status_code=400, detail="This invitation has expired")
+    if not session.get(Group, invite.group_id):
+        raise HTTPException(status_code=404, detail="The movie group for this invitation no longer exists")
 
     raw_email = payload.email if payload.email else invite.email
     if not raw_email:
         raise HTTPException(status_code=422, detail="Email address is required")
     email = raw_email.strip().lower()
     if session.exec(select(User).where(User.email == email)).first():
-        raise HTTPException(status_code=400, detail="An account with this email already exists")
+        raise HTTPException(
+            status_code=400,
+            detail="An account with this email already exists. Sign in instead to accept this invitation.",
+        )
 
     display_name = payload.display_name.strip()
     if not display_name:
@@ -206,10 +274,18 @@ def register_with_invite(payload: RegisterRequest, session: Session = Depends(ge
     invite.used_by_user_id = user.id
     session.add(invite)
     session.add(UserSettings(user_id=user.id))  # type: ignore[arg-type]
+    session.add(
+        GroupMember(
+            group_id=invite.group_id,
+            user_id=user.id,  # type: ignore[arg-type]
+            is_admin=False,
+            joined_at=now,
+        )
+    )
     session.commit()
 
     token = create_access_token(user.id)  # type: ignore[arg-type]
-    return TokenResponse(access_token=token, user=_user_out(user))
+    return TokenResponse(access_token=token, user=_user_out(user), joined_group_id=invite.group_id)
 
 
 @router.get("/me", response_model=UserOut)

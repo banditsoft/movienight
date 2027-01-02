@@ -8,7 +8,7 @@ from sqlmodel import Session, delete, select
 
 from app.core.config import get_settings
 from app.core.database import get_session
-from app.core.security import get_current_user
+from app.core.security import GroupContext, get_current_group_context
 from app.models import (
     Movie,
     Notification,
@@ -134,7 +134,7 @@ def _build_movie_summaries(
 @router.get("/tmdb/search", response_model=TMDBSearchResponse)
 async def tmdb_search(
     query: str = Query(min_length=1, max_length=200),
-    _current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
     if not is_tmdb_configured(session):
@@ -153,7 +153,10 @@ async def tmdb_search(
     existing_map: Dict[int, int] = {}
     if tmdb_ids:
         existing_movies = session.exec(
-            select(Movie).where(Movie.tmdb_id.in_(tmdb_ids))  # type: ignore[attr-defined]
+            select(Movie).where(
+                Movie.group_id == ctx.group_id,
+                Movie.tmdb_id.in_(tmdb_ids),  # type: ignore[attr-defined]
+            )
         ).all()
         existing_map = {m.tmdb_id: m.id for m in existing_movies if m.tmdb_id is not None and m.id is not None}
 
@@ -171,10 +174,12 @@ async def tmdb_search(
 @router.post("/tmdb/import", response_model=MovieDetail, status_code=status.HTTP_201_CREATED)
 async def tmdb_import(
     payload: TMDBImportRequest,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
-    existing = session.exec(select(Movie).where(Movie.tmdb_id == payload.tmdb_id)).first()
+    existing = session.exec(
+        select(Movie).where(Movie.group_id == ctx.group_id, Movie.tmdb_id == payload.tmdb_id)
+    ).first()
     if existing:
         raise HTTPException(status_code=409, detail="This movie is already in the shared list")
 
@@ -185,6 +190,7 @@ async def tmdb_import(
 
     now = utcnow()
     movie = Movie(
+        group_id=ctx.group_id,
         title=details["title"],
         original_title=details.get("original_title"),
         release_year=details.get("release_year"),
@@ -197,15 +203,15 @@ async def tmdb_import(
         tmdb_id=details["tmdb_id"],
         imdb_id=details.get("imdb_id"),
         tmdb_rating=details.get("tmdb_rating"),
-        added_by_user_id=current_user.id,  # type: ignore[arg-type]
+        added_by_user_id=ctx.user.id,  # type: ignore[arg-type]
         created_at=now,
         updated_at=now,
     )
     session.add(movie)
     session.commit()
     session.refresh(movie)
-    notify_new_movie(session, current_user, movie)
-    return _build_movie_detail(movie, current_user, session)
+    notify_new_movie(session, ctx.user, movie, ctx.group)
+    return _build_movie_detail(movie, ctx.user, session)
 
 
 def _build_movie_detail(movie: Movie, current_user: User, session: Session) -> MovieDetail:
@@ -234,15 +240,25 @@ def list_movies(
     status_filter: str = Query(default="all", alias="status", pattern="^(all|watched|unwatched)$"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=8, ge=1, le=100),
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
-    all_movies = session.exec(select(Movie).order_by(Movie.created_at.desc(), Movie.id.desc())).all()
-    my_watched_ids = set(
-        session.exec(
-            select(WatchStatus.movie_id).where(WatchStatus.user_id == current_user.id)
-        ).all()
-    )
+    all_movies = session.exec(
+        select(Movie)
+        .where(Movie.group_id == ctx.group_id)
+        .order_by(Movie.created_at.desc(), Movie.id.desc())
+    ).all()
+    group_movie_ids = [m.id for m in all_movies if m.id is not None]
+    my_watched_ids: set[int] = set()
+    if group_movie_ids:
+        my_watched_ids = set(
+            session.exec(
+                select(WatchStatus.movie_id).where(
+                    WatchStatus.user_id == ctx.user.id,
+                    WatchStatus.movie_id.in_(group_movie_ids),  # type: ignore[attr-defined]
+                )
+            ).all()
+        )
 
     counts = MovieCounts(
         all=len(all_movies),
@@ -253,11 +269,14 @@ def list_movies(
     filtered = list(all_movies)
     if search and search.strip():
         needle = search.strip().lower()
-        user_names = {
-            u.id: u.display_name.lower()
-            for u in session.exec(select(User)).all()
-            if u.id is not None
-        }
+        adder_ids = {m.added_by_user_id for m in all_movies if m.added_by_user_id is not None}
+        user_names: Dict[int, str] = {}
+        if adder_ids:
+            user_names = {
+                u.id: u.display_name.lower()
+                for u in session.exec(select(User).where(User.id.in_(adder_ids))).all()  # type: ignore[attr-defined]
+                if u.id is not None
+            }
         filtered = [
             m for m in filtered
             if needle in m.title.lower()
@@ -278,7 +297,7 @@ def list_movies(
     start = (safe_page - 1) * page_size
     page_movies = filtered[start : start + page_size]
 
-    items = _build_movie_summaries(page_movies, current_user, session)
+    items = _build_movie_summaries(page_movies, ctx.user, session)
     return MovieListResponse(
         items=items,
         total=total,
@@ -292,16 +311,24 @@ def list_movies(
 @router.post("", response_model=MovieDetail, status_code=status.HTTP_201_CREATED)
 def create_movie(
     payload: MovieCreate,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
     if payload.tmdb_id is not None:
-        if session.exec(select(Movie).where(Movie.tmdb_id == payload.tmdb_id)).first():
-            raise HTTPException(status_code=409, detail="Movie with this TMDB ID already exists")
+        if session.exec(
+            select(Movie).where(Movie.group_id == ctx.group_id, Movie.tmdb_id == payload.tmdb_id)
+        ).first():
+            raise HTTPException(status_code=409, detail="Movie with this TMDB ID already exists in this group")
+    if payload.imdb_id is not None:
+        if session.exec(
+            select(Movie).where(Movie.group_id == ctx.group_id, Movie.imdb_id == payload.imdb_id)
+        ).first():
+            raise HTTPException(status_code=409, detail="Movie with this IMDb ID already exists in this group")
 
     release_year = payload.release_year or extract_year(payload.release_date)
     now = utcnow()
     movie = Movie(
+        group_id=ctx.group_id,
         title=payload.title.strip(),
         original_title=payload.original_title,
         release_year=release_year,
@@ -314,40 +341,40 @@ def create_movie(
         tmdb_id=payload.tmdb_id,
         imdb_id=payload.imdb_id,
         tmdb_rating=payload.tmdb_rating,
-        added_by_user_id=current_user.id,  # type: ignore[arg-type]
+        added_by_user_id=ctx.user.id,  # type: ignore[arg-type]
         created_at=now,
         updated_at=now,
     )
     session.add(movie)
     session.commit()
     session.refresh(movie)
-    notify_new_movie(session, current_user, movie)
-    return _build_movie_detail(movie, current_user, session)
+    notify_new_movie(session, ctx.user, movie, ctx.group)
+    return _build_movie_detail(movie, ctx.user, session)
 
 
 @router.get("/{movie_id}", response_model=MovieDetail)
 def get_movie(
     movie_id: int,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
     movie = session.get(Movie, movie_id)
-    if not movie:
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
-    return _build_movie_detail(movie, current_user, session)
+    return _build_movie_detail(movie, ctx.user, session)
 
 
 @router.put("/{movie_id}", response_model=MovieDetail)
 def update_movie(
     movie_id: int,
     payload: MovieUpdate,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
     movie = session.get(Movie, movie_id)
-    if not movie:
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
-    if not current_user.is_admin:
+    if not ctx.is_group_admin:
         raise HTTPException(status_code=403, detail="Only admins can edit movie metadata")
 
     fields = payload.model_fields_set
@@ -371,19 +398,19 @@ def update_movie(
     session.add(movie)
     session.commit()
     session.refresh(movie)
-    return _build_movie_detail(movie, current_user, session)
+    return _build_movie_detail(movie, ctx.user, session)
 
 
 @router.delete("/{movie_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_movie(
     movie_id: int,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
     movie = session.get(Movie, movie_id)
-    if not movie:
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
-    if movie.added_by_user_id != current_user.id and not current_user.is_admin:
+    if movie.added_by_user_id != ctx.user.id and not ctx.is_group_admin:
         raise HTTPException(status_code=403, detail="Only the member who added this movie or an admin can delete it")
 
     for model in (WatchStatus, Rating, Review, SkipLog, Notification, PickerNomination):
@@ -402,17 +429,17 @@ def delete_movie(
 def toggle_watch_status(
     movie_id: int,
     payload: WatchToggleRequest = WatchToggleRequest(),
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
     movie = session.get(Movie, movie_id)
-    if not movie:
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
 
     existing = session.exec(
         select(WatchStatus).where(
             WatchStatus.movie_id == movie_id,
-            WatchStatus.user_id == current_user.id,
+            WatchStatus.user_id == ctx.user.id,
         )
     ).first()
 
@@ -424,7 +451,7 @@ def toggle_watch_status(
             watched_at = existing.watched_at
         else:
             ws = WatchStatus(
-                user_id=current_user.id,  # type: ignore[arg-type]
+                user_id=ctx.user.id,  # type: ignore[arg-type]
                 movie_id=movie_id,
                 watched_at=utcnow(),
             )

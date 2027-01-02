@@ -1,17 +1,18 @@
-"""Password hashing, JWT helpers, and auth dependencies."""
+"""Password hashing, JWT helpers, and auth/group dependencies."""
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import bcrypt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 import jwt
 from jwt.exceptions import InvalidTokenError
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.core.config import get_settings
 from app.core.database import get_session
-from app.models import User
+from app.models import Group, GroupMember, User
 from app.services.runtime_settings import get_session_expire_days, get_tokens_valid_after
 from app.services.secrets import get_secret_key
 
@@ -112,3 +113,97 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
             detail="Admin privileges required",
         )
     return current_user
+
+
+@dataclass
+class GroupContext:
+    user: User
+    group: Group
+    membership: GroupMember
+
+    @property
+    def group_id(self) -> int:
+        return self.group.id  # type: ignore[return-value]
+
+    @property
+    def is_group_admin(self) -> bool:
+        return bool(self.user.is_admin or self.membership.is_admin)
+
+
+def resolve_user_group_context(
+    session: Session,
+    user: User,
+    group_id: Optional[int] = None,
+) -> GroupContext:
+    """Resolve and verify a user's active group membership."""
+    if group_id is not None:
+        group = session.get(Group, group_id)
+        if not group:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Movie group not found",
+                headers={"X-Error-Code": "group_not_found"},
+            )
+        membership = session.exec(
+            select(GroupMember).where(
+                GroupMember.group_id == group_id,
+                GroupMember.user_id == user.id,
+            )
+        ).first()
+        if not membership:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not a member of this movie group",
+                headers={"X-Error-Code": "not_a_group_member"},
+            )
+        return GroupContext(user=user, group=group, membership=membership)
+
+    membership = session.exec(
+        select(GroupMember)
+        .where(GroupMember.user_id == user.id)
+        .order_by(GroupMember.group_id.asc())
+    ).first()
+    if not membership:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You do not belong to any movie group",
+            headers={"X-Error-Code": "no_groups"},
+        )
+    group = session.get(Group, membership.group_id)
+    if not group:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie group not found",
+            headers={"X-Error-Code": "group_not_found"},
+        )
+    return GroupContext(user=user, group=group, membership=membership)
+
+
+def get_current_group_context(
+    x_group_id: Optional[str] = Header(default=None, alias="X-Group-Id"),
+    group_id: Optional[int] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> GroupContext:
+    """Resolve the active group from X-Group-Id header, group_id query param, or first group."""
+    resolved_id: Optional[int] = group_id
+    if resolved_id is None and x_group_id is not None and x_group_id.strip():
+        try:
+            resolved_id = int(x_group_id.strip())
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid X-Group-Id header",
+            )
+    return resolve_user_group_context(session, current_user, resolved_id)
+
+
+def require_group_admin(
+    ctx: GroupContext = Depends(get_current_group_context),
+) -> GroupContext:
+    if not ctx.is_group_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Group admin privileges required",
+        )
+    return ctx

@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
 
 from app.core.database import get_session
-from app.core.security import get_current_user
+from app.core.security import GroupContext, get_current_group_context
 from app.models import Movie, Rating, User, WatchStatus, utcnow
 from app.schemas import MovieRatingsResponse, RatingEntryOut, RatingUpsertRequest
 from app.services.helpers import user_to_brief
@@ -64,28 +64,29 @@ def _build_ratings_response(
 @router.get("", response_model=MovieRatingsResponse)
 def get_movie_ratings(
     movie_id: int,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
-    if not session.get(Movie, movie_id):
+    movie = session.get(Movie, movie_id)
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
-    return _build_ratings_response(movie_id, current_user, session)
+    return _build_ratings_response(movie_id, ctx.user, session)
 
 
 @router.put("", response_model=MovieRatingsResponse)
 def upsert_rating(
     movie_id: int,
     payload: RatingUpsertRequest,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
     movie = session.get(Movie, movie_id)
-    if not movie:
+    if not movie or movie.group_id != ctx.group_id:
         raise HTTPException(status_code=404, detail="Movie not found")
 
     now = utcnow()
     existing = session.exec(
-        select(Rating).where(Rating.movie_id == movie_id, Rating.user_id == current_user.id)
+        select(Rating).where(Rating.movie_id == movie_id, Rating.user_id == ctx.user.id)
     ).first()
     is_new_rating = existing is None
     if existing:
@@ -95,7 +96,7 @@ def upsert_rating(
     else:
         session.add(
             Rating(
-                user_id=current_user.id,  # type: ignore[arg-type]
+                user_id=ctx.user.id,  # type: ignore[arg-type]
                 movie_id=movie_id,
                 rating_value=payload.rating_value,
                 created_at=now,
@@ -107,13 +108,13 @@ def upsert_rating(
         watched = session.exec(
             select(WatchStatus).where(
                 WatchStatus.movie_id == movie_id,
-                WatchStatus.user_id == current_user.id,
+                WatchStatus.user_id == ctx.user.id,
             )
         ).first()
         if not watched:
             session.add(
                 WatchStatus(
-                    user_id=current_user.id,  # type: ignore[arg-type]
+                    user_id=ctx.user.id,  # type: ignore[arg-type]
                     movie_id=movie_id,
                     watched_at=now,
                 )
@@ -121,18 +122,21 @@ def upsert_rating(
 
     session.commit()
     if is_new_rating:
-        notify_new_rating(session, current_user, movie)
-    return _build_ratings_response(movie_id, current_user, session)
+        notify_new_rating(session, ctx.user, movie, ctx.group)
+    return _build_ratings_response(movie_id, ctx.user, session)
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def delete_my_rating(
     movie_id: int,
-    current_user: User = Depends(get_current_user),
+    ctx: GroupContext = Depends(get_current_group_context),
     session: Session = Depends(get_session),
 ):
+    movie = session.get(Movie, movie_id)
+    if not movie or movie.group_id != ctx.group_id:
+        raise HTTPException(status_code=404, detail="Movie not found")
     existing = session.exec(
-        select(Rating).where(Rating.movie_id == movie_id, Rating.user_id == current_user.id)
+        select(Rating).where(Rating.movie_id == movie_id, Rating.user_id == ctx.user.id)
     ).first()
     if not existing:
         raise HTTPException(status_code=404, detail="Rating not found")

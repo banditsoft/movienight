@@ -106,3 +106,37 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  detect-android-changes:
+    name: Check Android Changes
+    needs: [build-and-push]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check if APK build is needed
+        id: check
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* || "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1 && git diff --name-only HEAD~1 HEAD | grep -qE '^(android/|\.github/workflows/android-apk\.yml$)'; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-android-apk:
+    name: Build Android APK
+    needs: [build-and-push, detect-android-changes]
+    if: needs.detect-android-changes.outputs.should_build == 'true'
+    uses: ./.github/workflows/android-apk.yml
+    permissions:
+      contents: write
+    secrets: inherit

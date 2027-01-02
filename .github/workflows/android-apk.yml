@@ -1,15 +1,7 @@
 name: Build Android APK
 
 on:
-  push:
-    branches:
-      - main
-      - beta
-    paths:
-      - "android/**"
-      - ".github/workflows/android-apk.yml"
-    tags:
-      - "v*"
+  workflow_call:
   pull_request:
     branches:
       - main
